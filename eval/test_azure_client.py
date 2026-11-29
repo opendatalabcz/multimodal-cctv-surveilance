@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock, patch
 
 from eval.azure_client import AzureVisionClient, _retry_after_seconds, _retry_delay
+from eval.concurrency import AdaptiveConcurrencyGate
 
 
 def test_retry_after_parses_seconds_and_http_dates() -> None:
@@ -77,9 +78,46 @@ def test_uncached_calls_share_request_semaphore() -> None:
     assert maximum_active == 2
 
 
+def test_adaptive_concurrency_gate_halves_to_minimum() -> None:
+    gate = AdaptiveConcurrencyGate(initial_limit=4)
+
+    assert gate.throttle() == 2
+    assert gate.throttle() == 1
+    assert gate.throttle() == 1
+    assert gate.limit == 1
+    assert gate.throttle_events == 2
+
+
+def test_post_calls_throttle_callback_for_service_throttling() -> None:
+    client = object.__new__(AzureVisionClient)
+    client.timeout_s = 5
+    throttle = Mock()
+    limited = Mock(status_code=429, text="rate limited", headers={"Retry-After": "0"})
+    success = Mock(status_code=200, ok=True)
+    success.json.return_value = {"ok": True}
+
+    with (
+        patch("eval.azure_client.requests.post", side_effect=[limited, success]),
+        patch("eval.azure_client.time.sleep"),
+        patch("eval.azure_client.random.uniform", return_value=0.0),
+    ):
+        body, error = client._post(
+            "https://example.invalid",
+            {},
+            {},
+            on_throttle=throttle,
+        )
+
+    assert body == {"ok": True}
+    assert error is None
+    throttle.assert_called_once_with()
+
+
 if __name__ == "__main__":
     test_retry_after_parses_seconds_and_http_dates()
     test_retry_delay_uses_server_delay_or_jittered_backoff()
     test_post_honors_retry_after_before_retrying()
     test_uncached_calls_share_request_semaphore()
+    test_adaptive_concurrency_gate_halves_to_minimum()
+    test_post_calls_throttle_callback_for_service_throttling()
     print("retry checks passed")

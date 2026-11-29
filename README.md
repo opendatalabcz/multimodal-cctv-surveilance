@@ -36,7 +36,7 @@ Use `--output-dir` to choose a different base directory for timestamped run fold
 
 The example frames are held out from `cloudy1.mp4` and are never scored. To inspect them without making model or Langfuse requests, run `python -m eval.run_experiment --prepare-examples-only`. The command prints the generated HTML paths; use `--prompt-level 3` or `--prompt-level 4` to preview one set.
 
-When all prompt levels are selected, prompt-level runs overlap. A shared request semaphore limits the total number of uncached API calls to `--max-concurrent-models`, and a per-model semaphore ensures each model has only one in-flight uncached request. Cached responses do not occupy either semaphore. At most three API calls run concurrently by default. `--high` includes eight models, so the default cap runs them in several waves.
+When all prompt levels are selected, prompt-level runs overlap. A shared adaptive request gate limits the total number of uncached API calls to `--max-concurrent-models`, and a per-model semaphore ensures each model has only one in-flight uncached request. Cached responses do not occupy either limiter. On HTTP 429 or 502/503/504 responses, the gate halves the current limit (minimum 1). The limit does not increase automatically during the run. At most three API calls run concurrently by default. `--high` includes eight models, so the default cap runs them in several waves.
 
 If the first reply is not that JSON object, the frame is sent once more with a repair prompt. A reply that still does not parse counts as wrong.
 

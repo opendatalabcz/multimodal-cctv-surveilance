@@ -62,6 +62,7 @@ class AzureVisionClient:
         few_shot_id: str | None = None,
         input_fingerprint: str | None = None,
         request_semaphore: threading.BoundedSemaphore | None = None,
+        request_gate=None,
         model_semaphore: threading.BoundedSemaphore | None = None,
     ) -> None:
         load_dotenv(project_root / ".env")
@@ -89,6 +90,7 @@ class AzureVisionClient:
         self._locks: dict[str, threading.Lock] = {}
         self._locks_guard = threading.Lock()
         self.request_semaphore = request_semaphore
+        self.request_gate = request_gate
         self.model_semaphore = model_semaphore
 
     def predict(self, *, model: str, image_path: Path, frame_id: str, interval_seconds: int, video: str, timestamp_s: int) -> dict:
@@ -128,10 +130,15 @@ class AzureVisionClient:
     def _predict_uncached(self, model: str, image_path: Path) -> dict:
         started_at = time.perf_counter()
         with ExitStack() as stack:
-            if self.request_semaphore is not None:
-                stack.enter_context(self.request_semaphore)
-            if self.model_semaphore is not None:
-                stack.enter_context(self.model_semaphore)
+            model_semaphore = getattr(self, "model_semaphore", None)
+            request_semaphore = getattr(self, "request_semaphore", None)
+            request_gate = getattr(self, "request_gate", None)
+            if model_semaphore is not None:
+                stack.enter_context(model_semaphore)
+            if request_semaphore is not None:
+                stack.enter_context(request_semaphore)
+            if request_gate is not None:
+                stack.enter_context(request_gate)
             try:
                 raw, usage, error = self._call(model, image_path, self.prompt_text)
             except Exception as exc:
@@ -200,7 +207,12 @@ class AzureVisionClient:
             }
             url = self.responses_url
             headers = self._azure_headers()
-        body, error = self._post(url, payload, headers)
+        body, error = self._post(
+            url,
+            payload,
+            headers,
+            on_throttle=getattr(getattr(self, "request_gate", None), "throttle", None),
+        )
         if body is None:
             return None, {}, error
         style = "responses" if transport == "responses" else "chat_completions"
@@ -210,7 +222,13 @@ class AzureVisionClient:
     def _azure_headers(self) -> dict[str, str]:
         return {"Content-Type": "application/json", "api-key": self.api_key}
 
-    def _post(self, url: str, payload: dict, headers: dict[str, str]) -> tuple[dict | None, str | None]:
+    def _post(
+        self,
+        url: str,
+        payload: dict,
+        headers: dict[str, str],
+        on_throttle=None,
+    ) -> tuple[dict | None, str | None]:
         delay = 2.0
         last_error = "request failed"
         for attempt in range(_MAX_RETRIES):
@@ -223,6 +241,8 @@ class AzureVisionClient:
                 if response.status_code in _RETRY_STATUSES:
                     last_error = f"{response.status_code} {(response.text or '')[:300]}"
                     retry_after_s = _retry_after_seconds(response.headers.get("Retry-After"))
+                    if response.status_code in {429, 502, 503, 504} and on_throttle is not None:
+                        on_throttle()
                 elif not response.ok:
                     return None, f"{response.status_code} {(response.text or '')[:500]}"
                 else:

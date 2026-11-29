@@ -15,7 +15,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from eval.azure_client import KNOWN_MODELS, AzureVisionClient, is_openrouter, openrouter_key
-from eval.concurrency import run_models_parallel
+from eval.concurrency import AdaptiveConcurrencyGate, run_models_parallel
 from eval.cost import cost_usd, summarize_usage, token_counts
 from eval.fingerprints import evaluation_fingerprint
 from eval.few_shot import EXAMPLE_SETS, example_set_for_level, few_shot_id, held_out_keys, prepare_examples
@@ -261,6 +261,7 @@ def main(argv: list[str] | None = None) -> int:
         "model_level": model_level,
         "max_concurrent_models": args.max_concurrent_models,
         "max_concurrent_requests_per_model": MAX_CONCURRENT_REQUESTS_PER_MODEL,
+        "adaptive_concurrency": True,
         "langfuse": args.langfuse,
     }
     run_metadata = _write_run_metadata(
@@ -273,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     frames_dir = output_dir / "frames"
     cache_dir = output_root / "cache"
-    request_semaphore = threading.BoundedSemaphore(args.max_concurrent_models)
+    request_gate = AdaptiveConcurrencyGate(args.max_concurrent_models)
     model_semaphores = {
         model: threading.BoundedSemaphore(1)
         for model in models
@@ -294,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
             langfuse_enabled=args.langfuse,
             input_fingerprint=input_fingerprint,
             max_concurrent_models=args.max_concurrent_models,
-            request_semaphore=request_semaphore,
+            request_gate=request_gate,
             model_semaphores=model_semaphores,
         )
 
@@ -330,7 +331,7 @@ def _run_prompt_level(
     langfuse_enabled: bool,
     input_fingerprint: str,
     max_concurrent_models: int,
-    request_semaphore: threading.BoundedSemaphore,
+    request_gate: AdaptiveConcurrencyGate,
     model_semaphores: dict[str, threading.BoundedSemaphore],
 ) -> int:
     prompt_text = prompt_text_for_level(prompt_level)
@@ -378,7 +379,7 @@ def _run_prompt_level(
         examples=examples,
         few_shot_id=active_few_shot_id,
         input_fingerprint=input_fingerprint,
-        request_semaphore=request_semaphore,
+        request_gate=request_gate,
         model_semaphore=model_semaphores[model],
     )
     smoke = select_smoke(samples)
