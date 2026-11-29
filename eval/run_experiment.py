@@ -21,7 +21,7 @@ from eval.few_shot import EXAMPLE_SETS, example_set_for_level, few_shot_id, held
 from eval.frames import extract_frames, frame_path, video_duration_s, write_contact_sheet
 from eval.labels import STATES, Sample, build_samples
 from eval.prompt import PROMPT_LEVELS, prompt_id, prompt_text_for_level, selected_prompt_levels
-from eval.scoring import detailed_prediction_row, prediction_row, summarize
+from eval.scoring import detailed_prediction_row, summarize
 
 SMOKE_SIZE = 8
 REQUEST_TIMEOUT_S = 180
@@ -199,7 +199,14 @@ def main(argv: list[str] | None = None) -> int:
             page = run_dir / "few_shot" / f"{set_name}.html"
             print(f"Preview: {page} ({len(prepared)} examples)")
         example_video_paths = sorted(
-            {videos_dir / f"{example.video}.mp4" for set_name in set_names if set_name for example in EXAMPLE_SETS[set_name]}
+            {
+                (videos_dir / f"{example.video}.mp4")
+                if (videos_dir / f"{example.video}.mp4").exists()
+                else (videos_dir / "training" / f"{example.video}.mp4")
+                for set_name in set_names
+                if set_name
+                for example in EXAMPLE_SETS[set_name]
+            }
         )
         input_fingerprint, sources = evaluation_fingerprint(timestamps_path, example_video_paths)
         _write_run_metadata(
@@ -435,8 +442,8 @@ def _run_prompt_level(
                     timestamp_s=sample.timestamp_s,
                 )
                 print(f" {'cache hit' if record.get('cache_hit') else 'done'}", flush=True)
-                row = prediction_row(sample, record)
-                ledger.write(json.dumps(detailed_prediction_row(sample, model, record)) + "\n")
+                row = detailed_prediction_row(sample, model, record)
+                ledger.write(json.dumps(row) + "\n")
                 ledger.flush()
                 records.append(record)
                 rows.append(row)
@@ -628,6 +635,21 @@ def _trace_call(langfuse, *, model: str, image_path: Path, examples: list[tuple[
             {"caption": caption, "image": LangfuseMedia(file_path=str(path), content_type="image/jpeg")}
             for path, caption in examples
         ]
+    latency_ms = record.get("latency_ms")
+    uncached_latency_ms = record.get("uncached_latency_ms")
+    if isinstance(latency_ms, (int, float)):
+        generation_input["latency_ms"] = latency_ms
+    if isinstance(uncached_latency_ms, (int, float)):
+        generation_input["uncached_latency_ms"] = uncached_latency_ms
+    metadata = {
+        "cache_hit": bool(record.get("cache_hit")),
+        "images_sent": 1 + len(examples),
+        "example_images": [path.name for path, _caption in examples],
+    }
+    if isinstance(latency_ms, (int, float)):
+        metadata["latency_ms"] = latency_ms
+    if isinstance(uncached_latency_ms, (int, float)):
+        metadata["uncached_latency_ms"] = uncached_latency_ms
     update = {
         "output": record.get("parsed") or {"error": record.get("error"), "raw_response": record.get("raw_response")},
         "usage_details": {
@@ -636,11 +658,7 @@ def _trace_call(langfuse, *, model: str, image_path: Path, examples: list[tuple[
             "total": counts["input_tokens"] + counts["output_tokens"],
             "cache_read_input_tokens": counts["cached_input_tokens"],
         },
-        "metadata": {
-            "cache_hit": bool(record.get("cache_hit")),
-            "images_sent": 1 + len(examples),
-            "example_images": [path.name for path, _caption in examples],
-        },
+        "metadata": metadata,
     }
     if priced is not None:
         update["cost_details"] = {
@@ -683,6 +701,7 @@ def _prepare_langfuse_env() -> None:
 def _print_summary(report: dict) -> None:
     for model, summary in report["models"].items():
         overall = summary["overall"]
+        latency = summary["latency_ms"]
         print(
             f"\n{model}  level={report['prompt_level']}  examples={report['example_set'] or 'none'}  "
             f"exact_match={overall['exact_match']}  parse_failures={overall['parse_failures']}"
@@ -706,6 +725,11 @@ def _print_summary(report: dict) -> None:
             f"output_tokens={summary['usage']['output_tokens']}  "
             f"api_calls_this_process={summary['api_calls_this_process']} "
             f"spend_this_process=${summary['azure_spend_this_process_usd']}"
+        )
+        print(
+            f"  latency_ms: average={latency['average']} median={latency['median']} "
+            f"minimum={latency['minimum']} maximum={latency['maximum']} "
+            f"uncached_frames={latency['frames']}"
         )
 
 

@@ -152,6 +152,10 @@ def prepare_examples(
     for example in examples:
         dest = example_path(output_dir, example)
         source = videos_dir / f"{example.video}.mp4"
+        if not source.exists():
+            training_source = videos_dir / "training" / f"{example.video}.mp4"
+            if training_source.exists():
+                source = training_source
         extract_jpeg(source, example.timestamp_s, dest)
         prepared.append((dest, example.caption()))
     write_example_page(output_dir, set_name)

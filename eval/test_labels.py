@@ -69,6 +69,17 @@ def test_grid_and_states() -> None:
     assert night_parked.doors_open is False
 
 
+def test_training_video_is_not_scored() -> None:
+    scoring_durations = {
+        video: duration
+        for video, duration in DURATIONS.items()
+        if video != "cloudy1"
+    }
+    samples = build_samples(_timestamps(), scoring_durations, 60)
+
+    assert {sample.video for sample in samples} == {"cloudy_6", "night_6", "rainy_6", "sunny_6"}
+
+
 def test_prompt_levels() -> None:
     from eval.prompt import PROMPT_LEVELS, prompt_id, prompt_text_for_level, selected_prompt_levels
 
@@ -217,6 +228,8 @@ def test_detailed_prediction_row_records_model_and_cache_status() -> None:
         "parsed": {**sample.truth(), "description": "Visible apron."},
         "cache_hit": True,
         "usage": {"input_tokens": 10, "output_tokens": 2},
+        "latency_ms": 0.0,
+        "uncached_latency_ms": 125.25,
         "raw_response": '{"parked": false}',
         "repair_raw_response": None,
     }
@@ -228,7 +241,38 @@ def test_detailed_prediction_row_records_model_and_cache_status() -> None:
     assert row["pred"] == sample.truth()
     assert row["parse_ok"] is True
     assert row["usage"] == record["usage"]
+    assert row["latency_ms"] == 0.0
+    assert row["uncached_latency_ms"] == 125.25
     assert row["raw_response"] == record["raw_response"]
+
+
+def test_latency_summary_excludes_cache_hits() -> None:
+    samples = build_samples(_timestamps(), DURATIONS, 60)
+    rows = []
+    for sample, latency_ms, cache_hit in (
+        (_at(samples, "cloudy_6", 0), 100.0, False),
+        (_at(samples, "cloudy_6", 60), 300.0, False),
+        (_at(samples, "cloudy_6", 120), 0.0, True),
+    ):
+        row = prediction_row(sample, {
+            "parse_ok": True,
+            "parsed": {**sample.truth(), "description": "Test"},
+            "cache_hit": cache_hit,
+            "latency_ms": latency_ms,
+        })
+        row["cache_hit"] = cache_hit
+        row["latency_ms"] = latency_ms
+        rows.append(row)
+
+    summary = summarize(rows, interval_seconds=60, model="gpt-4o")
+
+    assert summary["latency_ms"] == {
+        "frames": 2,
+        "average": 200.0,
+        "median": 200.0,
+        "minimum": 100.0,
+        "maximum": 300.0,
+    }
 
 
 def test_cost_uses_cached_input_rate_and_both_usage_shapes() -> None:
@@ -338,10 +382,12 @@ def test_evaluation_fingerprint_changes_with_input_content() -> None:
 
 if __name__ == "__main__":
     test_grid_and_states()
+    test_training_video_is_not_scored()
     test_prompt_levels()
     test_example_sets_are_held_out_and_labelled_from_timestamps()
     test_parse_failure_counts_as_wrong_and_flicker_ignores_real_changes()
     test_detailed_prediction_row_records_model_and_cache_status()
+    test_latency_summary_excludes_cache_hits()
     test_cost_uses_cached_input_rate_and_both_usage_shapes()
     test_models_run_in_parallel_with_sequential_calls_per_model()
     test_model_concurrency_limit_is_respected()

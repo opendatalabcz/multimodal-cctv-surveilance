@@ -88,7 +88,7 @@ def build_samples(
     for row in _load_rows(timestamps_path):
         video = row["file_name"].strip()
         if video not in durations_s:
-            raise KeyError(f"No duration for {video}")
+            continue
         duration = durations_s[video]
         bounds: dict[str, tuple[float, float]] = {}
         boundaries: list[float] = []

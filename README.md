@@ -139,4 +139,4 @@ Within each run folder:
 
 The shared `outputs/vlm_eval/cache/` stores raw model replies keyed by the input fingerprint and prompt configuration, so identical inputs can reuse results across runs without mixing changed source videos.
 
-`raw_videos/` and `outputs/` are gitignored. `camera_images/` is earlier collected stills and is not read by this evaluation.
+`raw_videos/` and `outputs/` are gitignored. Place scoring clips directly under `raw_videos/` and training-only clips under `raw_videos/training/`; the experiment runner scores only the direct videos and loads few-shot examples from either location. `camera_images/` is earlier collected stills and is not read by this evaluation.

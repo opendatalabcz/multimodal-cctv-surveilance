@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from statistics import median
 
 from eval.labels import STATES, Sample
 
@@ -30,6 +31,8 @@ def detailed_prediction_row(sample: Sample, model: str, record: dict | None) -> 
     row["model"] = model
     row["cache_hit"] = bool(record and record.get("cache_hit"))
     row["usage"] = (record.get("usage") or {}) if record else {}
+    row["latency_ms"] = record.get("latency_ms") if record else None
+    row["uncached_latency_ms"] = record.get("uncached_latency_ms") if record else None
     row["raw_response"] = record.get("raw_response") if record else None
     row["repair_raw_response"] = record.get("repair_raw_response") if record else None
     return row
@@ -49,6 +52,32 @@ def summarize(rows: list[Row], *, interval_seconds: int, model: str) -> dict:
         },
         "flicker": flicker(rows),
         "flicker_by_video": {video: flicker(group) for video, group in _by_video(rows).items()},
+        "latency_ms": _latency(rows),
+    }
+
+
+def _latency(rows: list[Row]) -> dict:
+    values = [
+        float(row["latency_ms"])
+        for row in rows
+        if not row.get("cache_hit")
+        and isinstance(row.get("latency_ms"), (int, float))
+        and row["latency_ms"] is not None
+    ]
+    if not values:
+        return {
+            "frames": 0,
+            "average": None,
+            "median": None,
+            "minimum": None,
+            "maximum": None,
+        }
+    return {
+        "frames": len(values),
+        "average": round(sum(values) / len(values), 3),
+        "median": round(median(values), 3),
+        "minimum": round(min(values), 3),
+        "maximum": round(max(values), 3),
     }
 
 

@@ -94,6 +94,8 @@ class AzureVisionClient:
             cached = self._read_cache(model, interval_seconds, frame_id)
             if cached is not None:
                 cached["cache_hit"] = True
+                cached["uncached_latency_ms"] = cached.get("latency_ms")
+                cached["latency_ms"] = 0.0
                 self.cache_hits[model] = self.cache_hits.get(model, 0) + 1
                 return cached
             result = self._predict_uncached(model, image_path)
@@ -119,20 +121,24 @@ class AzureVisionClient:
             return result
 
     def _predict_uncached(self, model: str, image_path: Path) -> dict:
+        started_at = time.perf_counter()
         try:
             raw, usage, error = self._call(model, image_path, self.prompt_text)
         except Exception as exc:
-            return _empty_result(str(exc))
+            elapsed_ms = (time.perf_counter() - started_at) * 1000
+            return _empty_result(str(exc), latency_ms=elapsed_ms)
         parsed = parse_state_json(raw) if raw else None
         repair_raw = None
         if parsed is None and error is None:
             try:
                 repair_raw, repair_usage, error = self._call(model, image_path, repair_prompt(raw or ""))
             except Exception as exc:
-                return _empty_result(str(exc), raw_response=raw, usage=usage)
+                elapsed_ms = (time.perf_counter() - started_at) * 1000
+                return _empty_result(str(exc), raw_response=raw, usage=usage, latency_ms=elapsed_ms)
             if repair_usage:
                 usage = _add_usage(usage, repair_usage)
             parsed = parse_state_json(repair_raw) if repair_raw else None
+        elapsed_ms = (time.perf_counter() - started_at) * 1000
         record = {
             "parse_ok": parsed is not None,
             "parsed": parsed,
@@ -140,6 +146,7 @@ class AzureVisionClient:
             "repair_raw_response": repair_raw,
             "usage": usage,
             "error": error,
+            "latency_ms": round(elapsed_ms, 3),
         }
         return record
 
@@ -268,7 +275,12 @@ def _retry_delay(retry_after_s: float | None, backoff_s: float) -> float:
     return random.uniform(0.0, backoff_s)
 
 
-def _empty_result(error: str, raw_response: str | None = None, usage: dict | None = None) -> dict:
+def _empty_result(
+    error: str,
+    raw_response: str | None = None,
+    usage: dict | None = None,
+    latency_ms: float | None = None,
+) -> dict:
     return {
         "parse_ok": False,
         "parsed": None,
@@ -276,6 +288,7 @@ def _empty_result(error: str, raw_response: str | None = None, usage: dict | Non
         "repair_raw_response": None,
         "usage": usage or {},
         "error": error,
+        "latency_ms": round(latency_ms, 3) if latency_ms is not None else None,
     }
 
 
