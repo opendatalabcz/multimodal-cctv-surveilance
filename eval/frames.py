@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import struct
 import subprocess
+import threading
 from pathlib import Path
 
 from eval.labels import Sample
+
+_EXTRACT_LOCK = threading.Lock()
 
 
 def video_duration_s(path: Path) -> float:
@@ -51,32 +54,34 @@ def frame_path(output_dir: Path, sample: Sample) -> Path:
 
 
 def extract_jpeg(source: Path, timestamp_s: int, dest: Path) -> None:
-    import imageio_ffmpeg
+    with _EXTRACT_LOCK:
+        import imageio_ffmpeg
 
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists() and dest.stat().st_size > 0:
-        return
-    if not source.exists():
-        raise FileNotFoundError(source)
-    _extract_one(imageio_ffmpeg.get_ffmpeg_exe(), source, timestamp_s, dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists() and dest.stat().st_size > 0:
+            return
+        if not source.exists():
+            raise FileNotFoundError(source)
+        _extract_one(imageio_ffmpeg.get_ffmpeg_exe(), source, timestamp_s, dest)
 
 
 def extract_frames(samples: list[Sample], videos_dir: Path, output_dir: Path) -> None:
-    import imageio_ffmpeg
+    with _EXTRACT_LOCK:
+        import imageio_ffmpeg
 
-    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-    total = len(samples)
-    for index, sample in enumerate(samples, start=1):
-        dest = frame_path(output_dir, sample)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if dest.exists() and dest.stat().st_size > 0:
-            continue
-        source = videos_dir / f"{sample.video}.mp4"
-        if not source.exists():
-            raise FileNotFoundError(source)
-        _extract_one(ffmpeg, source, sample.timestamp_s, dest)
-        if index % 25 == 0 or index == total:
-            print(f"Extracted {index}/{total} frames")
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        total = len(samples)
+        for index, sample in enumerate(samples, start=1):
+            dest = frame_path(output_dir, sample)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if dest.exists() and dest.stat().st_size > 0:
+                continue
+            source = videos_dir / f"{sample.video}.mp4"
+            if not source.exists():
+                raise FileNotFoundError(source)
+            _extract_one(ffmpeg, source, sample.timestamp_s, dest)
+            if index % 25 == 0 or index == total:
+                print(f"Extracted {index}/{total} frames")
 
 
 def _extract_one(ffmpeg: str, source: Path, timestamp_s: int, dest: Path) -> None:
