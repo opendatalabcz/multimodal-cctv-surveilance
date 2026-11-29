@@ -36,7 +36,7 @@ Use `--output-dir` to choose a different base directory for timestamped run fold
 
 The example frames are held out from `cloudy1.mp4` and are never scored. To inspect them without making model or Langfuse requests, run `python -m eval.run_experiment --prepare-examples-only`. The command prints the generated HTML paths; use `--prompt-level 3` or `--prompt-level 4` to preview one set.
 
-When all prompt levels are selected, the levels run sequentially. Within each level, model runs execute in parallel while each model processes its frames sequentially (one in-flight request per model), including with `--langfuse`. At most three models run concurrently by default; `--max-concurrent-models` changes that cap. `--high` includes eight models, so the default cap runs them in several waves.
+When all prompt levels are selected, prompt-level runs overlap. A shared request semaphore limits the total number of uncached API calls to `--max-concurrent-models`, and a per-model semaphore ensures each model has only one in-flight uncached request. Cached responses do not occupy either semaphore. At most three API calls run concurrently by default. `--high` includes eight models, so the default cap runs them in several waves.
 
 If the first reply is not that JSON object, the frame is sent once more with a repair prompt. A reply that still does not parse counts as wrong.
 
@@ -129,10 +129,10 @@ Each experiment or preview gets a unique `run-<UTC timestamp>/` folder under `ou
 Within each run folder:
 
 - `frames/{interval}s/` — one JPEG per scored timestamp
-- `manifest_{interval}s.json` — the scored samples and their labels
-- `contact_sheet.html` — every frame with its label; near-boundary frames are highlighted
+- `manifest_level{n}_{interval}s.json` — the scored samples and their labels for each prompt level
+- `contact_sheet_level{n}.html` — each prompt level's frame set with labels; near-boundary frames are highlighted
 - `few_shot/` — example JPEGs and HTML previews for the sets used by that run
-- `predictions/{model-slug}.jsonl` — per-frame truth, prediction, raw/parsed output, parse/cache status, and usage
+- `predictions/{model-slug}_level{n}.jsonl` — per-frame truth, prediction, raw/parsed output, parse/cache status, usage, and latency
 - `report_level{n}_{model_level}.json` — one summary per prompt level and model level
 - `run.json` — run settings, status, and input fingerprints
 - `plots/` — accuracy-comparison PNGs and optional confusion matrices

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock, patch
 
 from eval.azure_client import AzureVisionClient, _retry_after_seconds, _retry_delay
@@ -48,8 +50,36 @@ def test_post_honors_retry_after_before_retrying() -> None:
     sleep.assert_called_once_with(3.5)
 
 
+def test_uncached_calls_share_request_semaphore() -> None:
+    client = object.__new__(AzureVisionClient)
+    client.request_semaphore = threading.BoundedSemaphore(2)
+    client.model_semaphore = None
+    client.prompt_text = "Judge this frame."
+    active = 0
+    maximum_active = 0
+    guard = threading.Lock()
+
+    def call(_model: str, _image_path: object, _prompt: str) -> tuple[str, dict, None]:
+        nonlocal active, maximum_active
+        with guard:
+            active += 1
+            maximum_active = max(maximum_active, active)
+        threading.Event().wait(0.02)
+        with guard:
+            active -= 1
+        return '{"parked": false, "tunnel_attached": false, "doors_open": false, "description": "none"}', {}, None
+
+    client._call = call
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        list(executor.map(lambda _: client._predict_uncached("gpt-4o", object()), range(4)))
+
+    assert maximum_active == 2
+
+
 if __name__ == "__main__":
     test_retry_after_parses_seconds_and_http_dates()
     test_retry_delay_uses_server_delay_or_jittered_backoff()
     test_post_honors_retry_after_before_retrying()
+    test_uncached_calls_share_request_semaphore()
     print("retry checks passed")

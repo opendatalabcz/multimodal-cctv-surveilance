@@ -10,6 +10,7 @@ import os
 import random
 import threading
 import time
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -60,6 +61,8 @@ class AzureVisionClient:
         examples: list[tuple[Path, str]] | None = None,
         few_shot_id: str | None = None,
         input_fingerprint: str | None = None,
+        request_semaphore: threading.BoundedSemaphore | None = None,
+        model_semaphore: threading.BoundedSemaphore | None = None,
     ) -> None:
         load_dotenv(project_root / ".env")
         api_key = os.getenv("AZURE_OPENAI_API_KEY")
@@ -85,6 +88,8 @@ class AzureVisionClient:
         self.spend_usd: dict[str, float] = {}
         self._locks: dict[str, threading.Lock] = {}
         self._locks_guard = threading.Lock()
+        self.request_semaphore = request_semaphore
+        self.model_semaphore = model_semaphore
 
     def predict(self, *, model: str, image_path: Path, frame_id: str, interval_seconds: int, video: str, timestamp_s: int) -> dict:
         if model not in _TRANSPORT:
@@ -122,22 +127,27 @@ class AzureVisionClient:
 
     def _predict_uncached(self, model: str, image_path: Path) -> dict:
         started_at = time.perf_counter()
-        try:
-            raw, usage, error = self._call(model, image_path, self.prompt_text)
-        except Exception as exc:
-            elapsed_ms = (time.perf_counter() - started_at) * 1000
-            return _empty_result(str(exc), latency_ms=elapsed_ms)
-        parsed = parse_state_json(raw) if raw else None
-        repair_raw = None
-        if parsed is None and error is None:
+        with ExitStack() as stack:
+            if self.request_semaphore is not None:
+                stack.enter_context(self.request_semaphore)
+            if self.model_semaphore is not None:
+                stack.enter_context(self.model_semaphore)
             try:
-                repair_raw, repair_usage, error = self._call(model, image_path, repair_prompt(raw or ""))
+                raw, usage, error = self._call(model, image_path, self.prompt_text)
             except Exception as exc:
                 elapsed_ms = (time.perf_counter() - started_at) * 1000
-                return _empty_result(str(exc), raw_response=raw, usage=usage, latency_ms=elapsed_ms)
-            if repair_usage:
-                usage = _add_usage(usage, repair_usage)
-            parsed = parse_state_json(repair_raw) if repair_raw else None
+                return _empty_result(str(exc), latency_ms=elapsed_ms)
+            parsed = parse_state_json(raw) if raw else None
+            repair_raw = None
+            if parsed is None and error is None:
+                try:
+                    repair_raw, repair_usage, error = self._call(model, image_path, repair_prompt(raw or ""))
+                except Exception as exc:
+                    elapsed_ms = (time.perf_counter() - started_at) * 1000
+                    return _empty_result(str(exc), raw_response=raw, usage=usage, latency_ms=elapsed_ms)
+                if repair_usage:
+                    usage = _add_usage(usage, repair_usage)
+                parsed = parse_state_json(repair_raw) if repair_raw else None
         elapsed_ms = (time.perf_counter() - started_at) * 1000
         record = {
             "parse_ok": parsed is not None,

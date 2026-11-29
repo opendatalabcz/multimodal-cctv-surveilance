@@ -8,6 +8,7 @@ import json
 import os
 import re
 import sys
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -272,9 +273,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     frames_dir = output_dir / "frames"
     cache_dir = output_root / "cache"
+    request_semaphore = threading.BoundedSemaphore(args.max_concurrent_models)
+    model_semaphores = {
+        model: threading.BoundedSemaphore(1)
+        for model in models
+    }
     print(f"Run outputs: {output_dir}")
-    for prompt_level in selected_levels:
-        result = _run_prompt_level(
+    def run_prompt_level(prompt_level: int) -> int:
+        return _run_prompt_level(
             root=root,
             output_dir=output_dir,
             frames_dir=frames_dir,
@@ -288,8 +294,18 @@ def main(argv: list[str] | None = None) -> int:
             langfuse_enabled=args.langfuse,
             input_fingerprint=input_fingerprint,
             max_concurrent_models=args.max_concurrent_models,
+            request_semaphore=request_semaphore,
+            model_semaphores=model_semaphores,
         )
+
+    level_items = [str(prompt_level) for prompt_level in selected_levels]
+    for level_item, result in run_models_parallel(
+        level_items,
+        lambda item: run_prompt_level(int(item)),
+        min(len(level_items), len(level_items)),
+    ):
         if result:
+            prompt_level = int(level_item)
             run_metadata["status"] = "failed"
             run_metadata["failed_prompt_level"] = prompt_level
             (output_dir / "run.json").write_text(json.dumps(run_metadata, indent=2), encoding="utf-8")
@@ -314,6 +330,8 @@ def _run_prompt_level(
     langfuse_enabled: bool,
     input_fingerprint: str,
     max_concurrent_models: int,
+    request_semaphore: threading.BoundedSemaphore,
+    model_semaphores: dict[str, threading.BoundedSemaphore],
 ) -> int:
     prompt_text = prompt_text_for_level(prompt_level)
     active_prompt_id = prompt_id(prompt_text)
@@ -336,7 +354,7 @@ def _run_prompt_level(
     if example_set:
         held_out = held_out_keys(example_set)
         samples = [sample for sample in samples if (sample.video, sample.timestamp_s) not in held_out]
-    manifest_path = output_dir / f"manifest_{interval_seconds}s.json"
+    manifest_path = output_dir / f"manifest_level{prompt_level}_{interval_seconds}s.json"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(
         json.dumps([sample.to_dict() for sample in samples], indent=2),
@@ -348,7 +366,7 @@ def _run_prompt_level(
     print(f"{len(samples)} frames at every {interval_seconds}s: {counts}")
 
     extract_frames(samples, videos_dir, frames_dir)
-    sheet_path = output_dir / "contact_sheet.html"
+    sheet_path = output_dir / f"contact_sheet_level{prompt_level}.html"
     write_contact_sheet(samples, frames_dir, sheet_path)
     print(f"Contact sheet: {sheet_path}")
 
@@ -360,6 +378,8 @@ def _run_prompt_level(
         examples=examples,
         few_shot_id=active_few_shot_id,
         input_fingerprint=input_fingerprint,
+        request_semaphore=request_semaphore,
+        model_semaphore=model_semaphores[model],
     )
     smoke = select_smoke(samples)
 
@@ -428,7 +448,7 @@ def _run_prompt_level(
         records = []
         predictions_dir = output_dir / "predictions"
         predictions_dir.mkdir(parents=True, exist_ok=True)
-        prediction_path = predictions_dir / f"{_model_slug(model)}.jsonl"
+        prediction_path = predictions_dir / f"{_model_slug(model)}_level{prompt_level}.jsonl"
         print(f"{model} predictions: {prediction_path}")
         with prediction_path.open("w", encoding="utf-8") as ledger:
             for index, sample in enumerate(samples, start=1):
