@@ -6,8 +6,14 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from matplotlib.colors import to_rgb
+
 from eval.visualize_results import (
+    GPT6_SIZE_PROXY_ORDER,
+    SMALL_MODELS_BY_AGE,
     Report,
+    _confusion_cmap,
+    _ordered_shade_colors,
     confusion_matrices,
     create_accuracy_plots,
     create_confusion_plots,
@@ -57,6 +63,49 @@ def test_combined_confusion_matrix_sums_state_decisions() -> None:
     assert matrices["tunnel_attached"] == ((5, 1), (4, 12))
     assert matrices["doors_open"] == ((3, 5), (2, 10))
     assert matrices["all"] == ((15, 8), (9, 33))
+
+
+def test_model_family_colors() -> None:
+    for model in ("gpt-4o", "google/gemma-4-31b-it", "qwen/qwen3.8-flash"):
+        cmap = _confusion_cmap(model, "all")
+        assert cmap(0) == (1.0, 1.0, 1.0, 1.0)
+        assert cmap(1)[:3] != (1.0, 1.0, 1.0)
+    assert _confusion_cmap("model-a", "all") == "Blues"
+
+
+def test_ordered_shades_and_accuracy_plot_variants() -> None:
+    small_colors = _ordered_shade_colors(
+        list(SMALL_MODELS_BY_AGE), SMALL_MODELS_BY_AGE, "#10A37F"
+    )
+    size_colors = _ordered_shade_colors(
+        list(GPT6_SIZE_PROXY_ORDER), GPT6_SIZE_PROXY_ORDER, "#10A37F"
+    )
+    assert len(set(small_colors.values())) == len(SMALL_MODELS_BY_AGE)
+    assert len(set(size_colors.values())) == len(GPT6_SIZE_PROXY_ORDER)
+    small_brightness = [sum(to_rgb(small_colors[model])) for model in SMALL_MODELS_BY_AGE]
+    size_brightness = [sum(to_rgb(size_colors[model])) for model in GPT6_SIZE_PROXY_ORDER]
+    assert all(older > newer for older, newer in zip(small_brightness, small_brightness[1:]))
+    assert all(smaller > larger for smaller, larger in zip(size_brightness, size_brightness[1:]))
+    assert small_brightness[0] - small_brightness[-1] > 0.7
+    assert size_brightness[0] - size_brightness[-1] > 0.7
+
+    models = {
+        model: _summary(0.8)
+        for model in (
+            *SMALL_MODELS_BY_AGE,
+            "gpt-6.1-terra",
+            "gpt-6.2-sol",
+            "gpt-6-astra",
+        )
+    }
+    with TemporaryDirectory() as temporary:
+        paths = create_accuracy_plots([_report(1, "high", models)], Path(temporary))
+        assert {path.name for path in paths} == {
+            "accuracy_interval60s_high.png",
+            "accuracy_interval60s_high_small_by_age.png",
+            "accuracy_interval60s_high_gpt6_by_size.png",
+        }
+        assert all(path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n") for path in paths)
 
 
 def test_accuracy_and_confusion_plots_are_written_as_pngs() -> None:
@@ -122,5 +171,7 @@ def test_accuracy_and_confusion_plots_are_written_as_pngs() -> None:
 
 if __name__ == "__main__":
     test_combined_confusion_matrix_sums_state_decisions()
+    test_model_family_colors()
+    test_ordered_shades_and_accuracy_plot_variants()
     test_accuracy_and_confusion_plots_are_written_as_pngs()
     print("visualization checks passed")

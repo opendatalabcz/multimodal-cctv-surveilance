@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import colorsys
 import json
 import re
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +16,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap, to_hex, to_rgb
 
 from eval.prompt import PROMPT_LEVELS
 from eval.scoring import STATES
@@ -29,6 +32,29 @@ STATE_CMAPS = {
     "tunnel_attached": "Purples",
     "doors_open": "Reds",
 }
+MODEL_FAMILY_COLORS = {
+    "gpt": "#10A37F",
+    "qwen": "#00A8E0",
+    "gemma": "#8E44AD",
+}
+MODEL_FAMILY_CMAPS = {
+    family: LinearSegmentedColormap.from_list(f"{family}_matrix", ["#FFFFFF", color])
+    for family, color in MODEL_FAMILY_COLORS.items()
+}
+SMALL_MODEL_RELEASE_DATES = {
+    "gpt-4o": date(2024, 5, 13),
+    "gpt-5.6-luna": date(2026, 7, 9),
+    "gpt-6-luna": date(2026, 9, 22),
+}
+SMALL_MODELS_BY_AGE = tuple(
+    sorted(SMALL_MODEL_RELEASE_DATES, key=SMALL_MODEL_RELEASE_DATES.__getitem__)
+)
+GPT6_SIZE_PROXY_ORDER = (
+    "gpt-6-luna",
+    "gpt-6.1-terra",
+    "gpt-6.2-sol",
+    "gpt-6-astra",
+)
 ACCURACY_METRICS = (
     ("Exact match", None),
     ("Parked accuracy", "parked"),
@@ -117,6 +143,49 @@ def _slug(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "-", value).strip("-") or "unnamed"
 
 
+def _model_family(model: str) -> str | None:
+    model_name = model.lower().rsplit("/", 1)[-1]
+    for family in MODEL_FAMILY_COLORS:
+        suffix = model_name[len(family) :] if model_name.startswith(family) else ""
+        if suffix and (suffix[0] == "-" or suffix[0].isdigit()):
+            return family
+    return None
+
+
+def _ordered_shade_colors(
+    models: list[str],
+    order: tuple[str, ...],
+    base_color: str,
+) -> dict[str, str]:
+    positions = {model: index for index, model in enumerate(order)}
+    hue, saturation, _ = colorsys.rgb_to_hsv(*to_rgb(base_color))
+    denominator = max(1, len(order) - 1)
+    return {
+        model: to_hex(
+            colorsys.hsv_to_rgb(
+                hue,
+                saturation,
+                0.78 - 0.5 * positions[model] / denominator,
+            )
+        )
+        for model in models
+    }
+
+
+def _accuracy_legend_label(model: str, variant: str) -> str:
+    if variant == "_small_by_age":
+        return f"{model} ({SMALL_MODEL_RELEASE_DATES[model]:%Y-%m-%d})"
+    if variant == "_gpt6_by_size":
+        rank = GPT6_SIZE_PROXY_ORDER.index(model) + 1
+        return f"{model} (tier {rank})"
+    return model
+
+
+def _confusion_cmap(model: str, matrix_name: str) -> str | LinearSegmentedColormap:
+    family = _model_family(model)
+    return MODEL_FAMILY_CMAPS[family] if family else STATE_CMAPS[matrix_name]
+
+
 def create_accuracy_plots(reports: list[Report], output_dir: Path) -> list[Path]:
     groups: dict[tuple[int, str], list[Report]] = {}
     for report in reports:
@@ -136,35 +205,86 @@ def create_accuracy_plots(reports: list[Report], output_dir: Path) -> list[Path]
         if not models:
             raise ValueError(f"Reports for interval {interval}s, model level {model_level} have no models")
 
-        fig, axes = plt.subplots(2, 2, figsize=(12, 9), sharex=True)
-        try:
-            for index, (axis, (title, state)) in enumerate(zip(axes.flat, ACCURACY_METRICS)):
-                for model in models:
-                    values = []
-                    for level in levels:
-                        summary = by_level[level].models.get(model)
-                        if summary is None:
-                            values.append(float("nan"))
-                        else:
-                            values.append(_accuracy(summary, state, by_level[level].path, model))
-                    axis.plot(levels, values, marker="o", linewidth=1.8, label=model)
-                axis.set_title(title)
-                axis.set_xlabel("Prompt level" if index >= 2 else "")
-                axis.set_ylabel("Accuracy")
-                axis.set_xticks(levels)
-                axis.set_ylim(0, 1)
-                axis.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
-                axis.grid(True, alpha=0.25)
+        palette = plt.get_cmap("tab10")
+        variants: list[tuple[str, list[str], dict[str, Any], str]] = [
+            (
+                "",
+                models,
+                {model: palette(index % 10) for index, model in enumerate(models)},
+                f"{model_level} models",
+            )
+        ]
+        small_models = [model for model in SMALL_MODELS_BY_AGE if model in models]
+        if small_models:
+            variants.append(
+                (
+                    "_small_by_age",
+                    small_models,
+                    _ordered_shade_colors(
+                        small_models, SMALL_MODELS_BY_AGE, MODEL_FAMILY_COLORS["gpt"]
+                    ),
+                    "selected small models by release date",
+                )
+            )
+        gpt6_models = [model for model in GPT6_SIZE_PROXY_ORDER if model in models]
+        if gpt6_models:
+            variants.append(
+                (
+                    "_gpt6_by_size",
+                    gpt6_models,
+                    _ordered_shade_colors(
+                        gpt6_models, GPT6_SIZE_PROXY_ORDER, MODEL_FAMILY_COLORS["gpt"]
+                    ),
+                    "GPT-6 tiers as a size proxy (not parameter counts)",
+                )
+            )
 
-            fig.suptitle(f"Accuracy by prompt level | every {interval}s | {model_level} models")
-            handles, labels = axes.flat[0].get_legend_handles_labels()
-            fig.legend(handles, labels, loc="lower center", ncol=min(4, len(models)), frameon=False)
-            fig.tight_layout(rect=(0, 0.1, 1, 0.94))
-            path = output_dir / f"accuracy_interval{interval}s_{_slug(model_level)}.png"
-            fig.savefig(path, dpi=160, bbox_inches="tight")
-        finally:
-            plt.close(fig)
-        paths.append(path)
+        for suffix, variant_models, colors, description in variants:
+            fig, axes = plt.subplots(2, 2, figsize=(12, 9), sharex=True)
+            try:
+                for index, (axis, (title, state)) in enumerate(zip(axes.flat, ACCURACY_METRICS)):
+                    for model in variant_models:
+                        values = []
+                        for level in levels:
+                            summary = by_level[level].models.get(model)
+                            if summary is None:
+                                values.append(float("nan"))
+                            else:
+                                values.append(_accuracy(summary, state, by_level[level].path, model))
+                        axis.plot(
+                            levels,
+                            values,
+                            marker="o",
+                            linewidth=2.2 if suffix else 1.8,
+                            markersize=7 if suffix else 6,
+                            label=_accuracy_legend_label(model, suffix),
+                            color=colors[model],
+                        )
+                    axis.set_title(title)
+                    axis.set_xlabel("Prompt level" if index >= 2 else "")
+                    axis.set_ylabel("Accuracy")
+                    axis.set_xticks(levels)
+                    axis.set_ylim(0, 1)
+                    axis.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
+                    axis.grid(True, alpha=0.25)
+
+                fig.suptitle(f"Accuracy by prompt level | every {interval}s | {description}")
+                handles, labels = axes.flat[0].get_legend_handles_labels()
+                fig.legend(
+                    handles,
+                    labels,
+                    loc="lower center",
+                    ncol=min(4, len(variant_models)),
+                    frameon=False,
+                )
+                fig.tight_layout(rect=(0, 0.1, 1, 0.94))
+                path = output_dir / (
+                    f"accuracy_interval{interval}s_{_slug(model_level)}{suffix}.png"
+                )
+                fig.savefig(path, dpi=160, bbox_inches="tight")
+            finally:
+                plt.close(fig)
+            paths.append(path)
     return paths
 
 
@@ -267,7 +387,7 @@ def create_confusion_plots(report: Report, model: str, output_dir: Path) -> list
         _draw_confusion_matrix(
             matrices[name],
             title="Confusion Matrix" if name == "all" else STATE_TITLES[name],
-            cmap=STATE_CMAPS[name],
+            cmap=_confusion_cmap(model, name),
             model=model,
             prompt_level=report.prompt_level,
             parse_failures=parse_failures,
@@ -281,7 +401,7 @@ def _draw_confusion_matrix(
     matrix: ConfusionMatrix,
     *,
     title: str,
-    cmap: str,
+    cmap: str | LinearSegmentedColormap,
     model: str,
     prompt_level: int,
     parse_failures: int,

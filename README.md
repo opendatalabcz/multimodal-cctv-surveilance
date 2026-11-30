@@ -122,6 +122,8 @@ uv run --python .venv/bin/python python -m eval.visualize_results --model gpt-4o
 
 The default command uses the latest run that contains reports, then plots exact-match and per-state accuracy across prompt levels for each interval/model tier. Pass `--reports-dir outputs/vlm_eval/<run-id>` to select an earlier run. Add `--model` and `--prompt-level` together to also generate four confusion matrices (combined across all three state decisions, then one per state). The combined and per-state matrices use Yes/No axes and count annotations; parse failures are excluded and noted. Use `--model-level` and/or `--interval-seconds` to filter reports or resolve an ambiguous model selection. PNGs are written to that run's `plots/` directory by default; `--output-dir` changes the destination.
 
+Accuracy plots now include three views per interval/model tier: an all-model comparison with distinct categorical colors, a selected-small-model comparison with shades ordered by public release date, and a GPT-6-only comparison ordered by official product tier as a qualitative size proxy (not parameter counts, which OpenAI does not publish). The small-model dates are based on the [GPT-4o announcement](https://openai.com/index/hello-gpt-4o/) and the [OpenAI API changelog](https://developers.openai.com/api/docs/changelog); the GPT-6 proxy order is Luna, Terra, Sol, Astra. Confusion matrices retain their model-family shades.
+
 ## Outputs
 
 Each experiment or preview gets a unique `run-<UTC timestamp>/` folder under `outputs/vlm_eval/`. `--run-id` can set a readable folder name; existing run folders are never overwritten. Each experiment's `run.json` records its settings, video and timestamp-file SHA-256 hashes, and an input fingerprint.
