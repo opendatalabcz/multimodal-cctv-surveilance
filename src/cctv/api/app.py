@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from cctv.analysis.camera_metadata import analyze_camera_metadata
 from cctv.api.schemas import (
@@ -97,6 +98,10 @@ def create_app() -> FastAPI:
         if not target.is_file():
             raise HTTPException(status_code=404, detail="Image not found")
         return FileResponse(Path(target), media_type="image/jpeg")
+
+    frontend_dist = Path("frontend/dist")
+    if frontend_dist.is_dir():
+        app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
 
     return app
 

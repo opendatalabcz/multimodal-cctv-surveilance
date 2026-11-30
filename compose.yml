@@ -1,0 +1,19 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "8000:8000"
+    volumes:
+      - api-config:/app/configs
+      - api-logs:/app/logs
+      - api-camera-images:/app/camera_images
+
+volumes:
+  api-config:
+  api-logs:
+  api-camera-images:

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-UI_URL = "http://127.0.0.1:5173"
+UI_URL = "http://127.0.0.1:8000"
 _ANSWER_TIMEOUT_MS = 20 * 60 * 1000
 _CHOICE_LABELS = {
     "default": "Default",

@@ -1,10 +1,11 @@
-.PHONY: help install_dev api ui up run test eval eval-report eval-charts
+.PHONY: help install_dev api ui up run down stop test eval eval-report eval-charts
 
 FRONTEND := frontend
 
 help:
 	@echo "install_dev  Install Python (uv, including pytest) and frontend npm deps"
-	@echo "up, run      Start API :8000 and UI :5173 together"
+	@echo "up, run      Build and start the full app with Docker Compose"
+	@echo "down, stop   Stop the Docker Compose app"
 	@echo "api          Start FastAPI only"
 	@echo "ui           Start Vite only"
 	@echo "test         Run pytest (mocked HTTP)"
@@ -22,10 +23,11 @@ api:
 ui:
 	npm run dev --prefix $(FRONTEND)
 
-up:
-	$(MAKE) -j2 api ui
+up run:
+	docker compose up --build
 
-run: up
+down stop:
+	docker compose down
 
 test:
 	uv run pytest

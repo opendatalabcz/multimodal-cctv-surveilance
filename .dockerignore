@@ -1,0 +1,16 @@
+.git
+.venv
+__pycache__
+**/__pycache__
+*.py[cod]
+.env
+.env.*
+camera_images
+raw_videos
+outputs
+logs
+frontend/node_modules
+frontend/dist
+tests
+docs
+.cursor

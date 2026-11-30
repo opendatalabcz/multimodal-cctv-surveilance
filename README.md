@@ -42,14 +42,17 @@ External services are public demo APIs without an uptime guarantee.
 
 ## Run locally
 
+To run the full app in one Docker container:
+
 ```bash
-make install_dev
 make up
 ```
 
-`make install_dev` installs the Python package (including pytest) and the frontend dependencies. `make up` starts the API on port 8000 and the UI on port 5173. The UI proxies `/api` to the API.
+Open http://localhost:8000. `make run` is an alias for `make up`; both build and start the Docker Compose app. If needed, copy `.env.example` to `.env` and add model-provider credentials. Those credentials are passed to the container at runtime and excluded from the image.
 
-`make api` and `make ui` start one process. `make help` lists every target.
+For native development with Vite hot reload, run `make install_dev`, then start `make api` and `make ui` in separate terminals. The UI is at http://localhost:5173 and proxies `/api` to the API on port 8000. `make help` lists every target.
+
+See [frontend/README.md](frontend/README.md) for Docker details.
 
 ## Evaluation
 
