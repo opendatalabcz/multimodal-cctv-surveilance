@@ -63,7 +63,7 @@ class AzureVisionClient:
         input_fingerprint: str | None = None,
         request_semaphore: threading.BoundedSemaphore | None = None,
         request_gate=None,
-        model_semaphore: threading.BoundedSemaphore | None = None,
+        model_semaphores: dict[str, threading.BoundedSemaphore] | None = None,
     ) -> None:
         load_dotenv(project_root / ".env")
         api_key = os.getenv("AZURE_OPENAI_API_KEY")
@@ -91,7 +91,7 @@ class AzureVisionClient:
         self._locks_guard = threading.Lock()
         self.request_semaphore = request_semaphore
         self.request_gate = request_gate
-        self.model_semaphore = model_semaphore
+        self.model_semaphores = model_semaphores or {}
 
     def predict(self, *, model: str, image_path: Path, frame_id: str, interval_seconds: int, video: str, timestamp_s: int) -> dict:
         if model not in _TRANSPORT:
@@ -130,7 +130,8 @@ class AzureVisionClient:
     def _predict_uncached(self, model: str, image_path: Path) -> dict:
         started_at = time.perf_counter()
         with ExitStack() as stack:
-            model_semaphore = getattr(self, "model_semaphore", None)
+            model_semaphores = getattr(self, "model_semaphores", None) or {}
+            model_semaphore = model_semaphores.get(model)
             request_semaphore = getattr(self, "request_semaphore", None)
             request_gate = getattr(self, "request_gate", None)
             if model_semaphore is not None:

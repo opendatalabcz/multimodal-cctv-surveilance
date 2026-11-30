@@ -380,7 +380,7 @@ def _run_prompt_level(
         few_shot_id=active_few_shot_id,
         input_fingerprint=input_fingerprint,
         request_gate=request_gate,
-        model_semaphore=model_semaphores[model],
+        model_semaphores=model_semaphores,
     )
     smoke = select_smoke(samples)
 

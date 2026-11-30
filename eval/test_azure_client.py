@@ -54,7 +54,7 @@ def test_post_honors_retry_after_before_retrying() -> None:
 def test_uncached_calls_share_request_semaphore() -> None:
     client = object.__new__(AzureVisionClient)
     client.request_semaphore = threading.BoundedSemaphore(2)
-    client.model_semaphore = None
+    client.model_semaphores = {}
     client.prompt_text = "Judge this frame."
     active = 0
     maximum_active = 0
