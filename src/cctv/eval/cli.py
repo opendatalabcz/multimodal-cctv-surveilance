@@ -20,7 +20,7 @@ from cctv.utils.paths import project_root
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Ask each evaluation question once per enabled model at medium verbosity. "
+            "Run each question across all enabled models at medium verbosity. "
             "GPT-6.1 Terra also runs low and high reasoning at medium verbosity."
         ),
     )

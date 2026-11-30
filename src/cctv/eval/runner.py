@@ -217,12 +217,11 @@ def build_cases(
         raise ValueError(f"Verbosity {verbosity!r} is not available for the selected models")
 
     cases: list[EvalCase] = []
-    for option in models:
-        for level in _verbosity_levels(option, verbosity):
-            for item in selected_questions:
+    for item in selected_questions:
+        for option in models:
+            for level in _verbosity_levels(option, verbosity):
                 cases.append(_case(option, item, verbosity=level, reasoning=None))
-        for effort in _reasoning_slice(option, verbosity):
-            for item in selected_questions:
+            for effort in _reasoning_slice(option, verbosity):
                 cases.append(_case(option, item, verbosity="medium", reasoning=effort))
     return cases
 

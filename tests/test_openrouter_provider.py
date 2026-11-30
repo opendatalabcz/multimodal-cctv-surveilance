@@ -52,6 +52,15 @@ def test_openrouter_payload_uses_max_tokens_not_max_completion_tokens() -> None:
     assert payload["model"] == GEMMA
     assert payload["max_tokens"] == 123
     assert "max_completion_tokens" not in payload
+    assert "provider" not in payload
+
+
+def test_qwen_openrouter_payload_is_restricted_to_alibaba() -> None:
+    config = OpenRouterConfig(api_key="or-key", model="qwen/qwen3.8-flash")
+
+    payload = _chat_completion_payload([{"role": "user", "content": "hello"}], config)
+
+    assert payload["provider"] == {"only": ["Alibaba"]}
 
 
 def test_openrouter_payload_sends_empty_content_on_tool_call_turns() -> None:

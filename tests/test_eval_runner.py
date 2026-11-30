@@ -74,10 +74,14 @@ def test_questions_match_the_application_evaluation() -> None:
 def test_matrix_skips_verbosity_folder_when_locked() -> None:
     questions = load_questions()
     cases = build_cases(AgentConfig(), questions)
+    enabled_models = [item for item in AgentConfig().models if item.enabled]
     gpt4o = [case for case in cases if case.model_id == "gpt-4o"]
     luna = [case for case in cases if case.model_id == "gpt-5.6-luna"]
     astra = [case for case in cases if case.model_id == "gpt-6-astra"]
     assert len(cases) == 15
+    assert [case.question_id for case in cases] == [
+        item.id for item in questions for _ in enabled_models
+    ]
     assert len(gpt4o) == 5
     assert len(astra) == 5
     assert len(luna) == 5

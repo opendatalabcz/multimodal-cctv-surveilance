@@ -223,6 +223,8 @@ def _chat_completion_payload(
         ],
         **_token_limit_field(config, max_tokens),
     }
+    if isinstance(config, OpenRouterConfig) and config.model == "qwen/qwen3.8-flash":
+        payload["provider"] = {"only": ["Alibaba"]}
     if reasoning and reasoning != "default":
         payload["reasoning_effort"] = reasoning
     if verbosity and verbosity != "medium":
