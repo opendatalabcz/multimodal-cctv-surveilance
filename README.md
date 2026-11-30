@@ -57,10 +57,11 @@ make up
 make eval
 ```
 
-`make eval` runs each question in `configs/eval_questions.yaml` across all enabled models before moving to the next question, in a fresh chat, at verbosity medium and that model's catalog reasoning default (`medium` for the reasoning models). GPT-6.1 Terra also runs reasoning low and high at verbosity medium for each question. `--verbosity low` still runs that one level for every model that allows it. Every invocation starts a new run folder under `outputs/end_to_end_eval/`, named with the local time (`2026-11-17T113445`). A second call does not skip or overwrite the previous run. `run.json` in that folder records the id and start time. Models that can set verbosity keep their answers in `medium/`. Terra's extra efforts sit in `reasoning-low/medium/` and `reasoning-high/medium/`. GPT-4o has reasoning and verbosity locked, so its question folders sit directly under the model. The API does not need to be running. Azure credentials and reachable cameras do. The command does not change `configs/agent.yaml`.
+`make eval` runs each question in `configs/eval_questions.yaml` across all enabled models before moving to the next question, in a fresh chat, at verbosity medium and that model's catalog reasoning default (`medium` for the reasoning models). It runs up to four independent cases concurrently by default; `--workers N` changes that limit. GPT-6.1 Terra also runs reasoning low and high at verbosity medium for each question. `--verbosity low` still runs that one level for every model that allows it. Every invocation starts a new run folder under `outputs/end_to_end_eval/`, named with the local time (`2026-11-17T113445`). A second call does not skip or overwrite the previous run. `run.json` in that folder records the id and start time. Models that can set verbosity keep their answers in `medium/`. Terra's extra efforts sit in `reasoning-low/medium/` and `reasoning-high/medium/`. GPT-4o has reasoning and verbosity locked, so its question folders sit directly under the model. The API does not need to be running. Azure credentials and reachable cameras do. The command does not change `configs/agent.yaml`.
 
 ```bash
 uv run cctv-eval --model gpt-4o --question charles-bridge-walk
+uv run cctv-eval --workers 2
 uv run cctv-eval --run 2026-11-17T113445
 uv run cctv-eval --run 2026-11-17T113445 --verbosity low --force
 uv run cctv-eval --screenshot
@@ -68,7 +69,7 @@ uv run cctv-eval --screenshot
 
 `--run` continues that folder. A question that already has `result.json` is skipped. `--force` replaces those finished questions, and it only applies together with `--run`.
 
-`--screenshot` also saves `screenshot.png` from the UI. That needs `make up` and a one-time `uv run playwright install chromium`. The browser asks the question again, and the header's model, reasoning, and verbosity selects save `configs/agent.yaml` for that turn. The runner restores the file afterward. If the browser step fails, the answer files stay and the error is recorded in `result.json`.
+`--screenshot` also saves `screenshot.png` from the UI and runs cases sequentially because they share the UI and temporarily modify `configs/agent.yaml`. That needs `make up` and a one-time `uv run playwright install chromium`. The browser asks the question again, and the header's model, reasoning, and verbosity selects save `configs/agent.yaml` for that turn. The runner restores the file afterward. If the browser step fails, the answer files stay and the error is recorded in `result.json`.
 
 ### Grading
 

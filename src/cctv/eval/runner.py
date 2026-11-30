@@ -5,6 +5,7 @@ import re
 import shutil
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -262,33 +263,47 @@ def run_eval(
     force: bool = False,
     screenshot: bool = False,
     ui_url: str = UI_URL,
+    workers: int = 4,
     config: AgentConfig | None = None,
     questions: list[EvalQuestion] | None = None,
 ) -> EvalSummary:
+    if workers < 1:
+        raise ValueError("workers must be at least 1")
+    if screenshot and workers > 1:
+        print("Screenshots use a shared UI; running this evaluation with 1 worker.", flush=True)
+        workers = 1
     agent = config if config is not None else load_agent_config()
     loaded_questions = questions if questions is not None else load_questions()
     cases = build_cases(agent, loaded_questions, model=model, verbosity=verbosity, question=question)
     root = output_dir or default_output_dir()
     failures = 0
-    completed = 0
     skipped = 0
+    pending: list[tuple[EvalCase, Path]] = []
     for case in cases:
         destination = case_dir(root, case)
         if not force and (destination / "result.json").is_file():
             skipped += 1
             print(f"{_case_label(case)} skipped", flush=True)
             continue
-        failed = _run_case(
-            agent,
-            case,
-            destination,
-            force=force,
-            screenshot=screenshot,
-            ui_url=ui_url,
-        )
-        completed += 1
-        if failed:
-            failures += 1
+        pending.append((case, destination))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [
+            pool.submit(
+                _run_case,
+                agent,
+                case,
+                destination,
+                force=force,
+                screenshot=screenshot,
+                ui_url=ui_url,
+            )
+            for case, destination in pending
+        ]
+        for future in as_completed(futures):
+            failed = future.result()
+            if failed:
+                failures += 1
+    completed = len(pending)
     return EvalSummary(failures=failures, completed=completed, skipped=skipped)
 
 

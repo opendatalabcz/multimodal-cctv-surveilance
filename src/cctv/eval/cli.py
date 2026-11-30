@@ -26,6 +26,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--model", help="Catalog model id. Default: every enabled model.")
     parser.add_argument(
+        "--workers",
+        type=int,
+        default=4,
+        help="Maximum concurrent evaluation cases. Default: 4. Screenshots run sequentially.",
+    )
+    parser.add_argument(
         "--verbosity",
         help="One verbosity level for every model that allows it. Default: medium.",
     )
@@ -64,6 +70,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     root = default_output_dir()
+    if args.workers < 1:
+        print("--workers must be at least 1.", file=sys.stderr)
+        return 2
     if args.all_runs and not args.charts:
         print("--all-runs only applies together with --charts.", file=sys.stderr)
         return 2
@@ -102,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
             question=args.question,
             force=args.force,
             screenshot=args.screenshot,
+            workers=args.workers,
         )
     except ValueError as exc:
         print(str(exc), file=sys.stderr)

@@ -1,4 +1,6 @@
 import json
+import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -131,6 +133,7 @@ def test_reasoning_slice_is_sent_at_medium_verbosity(tmp_path, monkeypatch) -> N
         question=question.id,
         config=_with_focus(),
         questions=[question],
+        workers=1,
     )
     assert [(item.get("verbosity"), item["reasoning"]) for item in seen] == [
         ("medium", "medium"),
@@ -141,6 +144,70 @@ def test_reasoning_slice_is_sent_at_medium_verbosity(tmp_path, monkeypatch) -> N
     assert (root / "medium" / question.id / "result.json").is_file()
     assert (root / "reasoning-low" / "medium" / question.id / "result.json").is_file()
     assert (root / "reasoning-high" / "medium" / question.id / "result.json").is_file()
+
+
+def test_run_eval_executes_cases_concurrently(tmp_path, monkeypatch) -> None:
+    active = 0
+    maximum_active = 0
+    lock = threading.Lock()
+    barrier = threading.Barrier(2)
+
+    def wait_for_peer(config, case, destination, **kwargs):
+        nonlocal active, maximum_active
+        with lock:
+            active += 1
+            maximum_active = max(maximum_active, active)
+        try:
+            barrier.wait(timeout=2)
+        finally:
+            with lock:
+                active -= 1
+        return False
+
+    monkeypatch.setattr("cctv.eval.runner._run_case", wait_for_peer)
+    questions = load_questions()[:2]
+
+    summary = run_eval(
+        output_dir=tmp_path / "parallel",
+        model="gpt-4o",
+        config=AgentConfig(),
+        questions=questions,
+        workers=2,
+    )
+
+    assert summary == EvalSummary(failures=0, completed=2, skipped=0)
+    assert maximum_active == 2
+
+
+def test_screenshot_evaluation_runs_sequentially(tmp_path, monkeypatch) -> None:
+    active = 0
+    maximum_active = 0
+    lock = threading.Lock()
+
+    def record_active(config, case, destination, **kwargs):
+        nonlocal active, maximum_active
+        with lock:
+            active += 1
+            maximum_active = max(maximum_active, active)
+        time.sleep(0.01)
+        with lock:
+            active -= 1
+        return False
+
+    monkeypatch.setattr("cctv.eval.runner._run_case", record_active)
+    questions = load_questions()[:2]
+
+    summary = run_eval(
+        output_dir=tmp_path / "screenshots",
+        model="gpt-4o",
+        config=AgentConfig(),
+        questions=questions,
+        screenshot=True,
+        workers=2,
+    )
+
+    assert summary == EvalSummary(failures=0, completed=2, skipped=0)
+    assert maximum_active == 1
 
 
 def test_verbosity_filter_skips_models_that_cannot_set_it() -> None:
