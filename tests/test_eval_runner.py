@@ -269,6 +269,7 @@ def test_run_writes_answer_images_and_skips_existing(tmp_path, monkeypatch) -> N
     assert payload["success"] is True
     assert payload["verbosity"] == "medium"
     assert payload["verbosity_folder"] is None
+    assert payload["tools"] == {"internet": False, "weather": False, "annotations": False}
     assert payload["tool_names"] == ["list_cameras"]
     assert payload["images"][0]["camera_id"] == "charles_bridge_101200"
     assert payload["images"][0]["file"] == "images/1-shot.jpg"
@@ -435,6 +436,101 @@ def test_cli_forwards_filters(monkeypatch, tmp_path: Path) -> None:
     assert seen["run"]["question"] == "d1-traffic"
     assert seen["run"]["force"] is True
     assert seen["run"]["screenshot"] is True
+
+
+def test_cli_defaults_to_eight_workers(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr("cctv.eval.cli.default_output_dir", lambda: tmp_path)
+    monkeypatch.setattr("cctv.eval.cli.open_eval_run", lambda root, **kwargs: tmp_path / "run")
+    seen: dict = {}
+
+    def fake_run(**kwargs):
+        seen.update(kwargs)
+        return EvalSummary(failures=0, completed=0, skipped=0)
+
+    monkeypatch.setattr("cctv.eval.cli.run_eval", fake_run)
+
+    assert main(["--model", "gpt-4o", "--question", _question().id]) == 0
+    assert seen["workers"] == 8
+
+
+def test_cli_compares_tools_in_separate_runs(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr("cctv.eval.cli.default_output_dir", lambda: tmp_path)
+    monkeypatch.setattr("cctv.eval.cli.load_agent_config", lambda: AgentConfig())
+    seen: list[dict] = []
+
+    def fake_run(**kwargs):
+        seen.append(kwargs)
+        return EvalSummary(failures=0, completed=1, skipped=0)
+
+    monkeypatch.setattr("cctv.eval.cli.run_eval", fake_run)
+
+    assert main(["--compare-tools", "--model", "gpt-4o", "--question", _question().id]) == 0
+
+    assert [item["config"].tools.model_dump() for item in seen] == [
+        {"internet": False, "weather": False, "annotations": False},
+        {"internet": True, "weather": True, "annotations": False},
+    ]
+    run_dirs = sorted(path for path in tmp_path.iterdir() if path.is_dir())
+    assert len(run_dirs) == 2
+    assert [
+        json.loads((path / "run.json").read_text(encoding="utf-8"))["tool_condition"]
+        for path in run_dirs
+    ] == ["tools-off", "tools-on"]
+    assert [path.name.rsplit("-", 2)[-2:] for path in run_dirs] == [
+        ["tools", "off"],
+        ["tools", "on"],
+    ]
+
+
+def test_compare_tools_reaches_chat_with_tools_without_editing_yaml(
+    monkeypatch, tmp_path: Path
+) -> None:
+    from cctv.utils.azure import AzureOpenAIConfig
+
+    before = agent_config_path().read_bytes()
+    monkeypatch.setattr("cctv.eval.cli.default_output_dir", lambda: tmp_path)
+    monkeypatch.setattr(
+        "cctv.api.chat.resolve_model_config",
+        lambda agent_cfg: AzureOpenAIConfig(
+            api_key="test-key",
+            endpoint="https://example.openai.azure.com",
+            model=agent_cfg.model,
+        ),
+    )
+    monkeypatch.setattr("cctv.api.chat.append_turn_log", lambda _entry: None)
+    calls: list[dict] = []
+
+    def fake_chat_with_tools(_messages, **kwargs):
+        tool_names = [tool["function"]["name"] for tool in kwargs["tools"]]
+        calls.append({"tools": tool_names, "system_prompt": kwargs["system_prompt"]})
+        return {
+            "success": True,
+            "analysis": "Quiet bridge.",
+            "usage": {"total_tokens": 10},
+            "model_calls": 1,
+            "tool_rounds": 1,
+            "messages": [{"role": "assistant", "content": "Quiet bridge."}],
+            "images": [],
+            "followups": [],
+            "timestamp": "2026-12-06T00:00:00",
+        }
+
+    monkeypatch.setattr("cctv.api.chat.chat_with_tools", fake_chat_with_tools)
+
+    assert main(["--compare-tools", "--model", "gpt-4o", "--question", _question().id]) == 0
+    assert agent_config_path().read_bytes() == before
+    assert len(calls) == 2
+
+    off_call, on_call = calls
+    assert "web_search" not in off_call["tools"]
+    assert "get_weather" not in off_call["tools"]
+    assert "internet search (web_search): disabled" in off_call["system_prompt"]
+    assert "weather (get_weather): disabled" in off_call["system_prompt"]
+
+    assert "web_search" in on_call["tools"]
+    assert "get_weather" in on_call["tools"]
+    assert "internet search (web_search): enabled" in on_call["system_prompt"]
+    assert "weather (get_weather): enabled" in on_call["system_prompt"]
 
 
 def test_run_directory_name_uses_local_time(tmp_path: Path) -> None:

@@ -2,6 +2,8 @@
 
 FastAPI package in `src/cctv/`, React/Vite UI in `frontend/`. The only coupling is HTTP (`/api`).
 
+For a full project brief (purpose, `dev` architecture, and the separate apron VLM benchmark on branch `evaluation`), read [`docs/PROJECT_SCOPE.md`](docs/PROJECT_SCOPE.md).
+
 ## Run
 
 ```bash
@@ -10,13 +12,13 @@ make up            # full app in one Docker container at :8000 (make run is an a
 make api           # API only, for native development
 make ui            # Vite UI at :5173, for native development
 make test          # pytest, mocked HTTP, no live network
-make eval          # one fresh chat per question and enabled model at medium verbosity; Terra also runs reasoning low and high
+make eval          # compare full evals with internet/weather off vs on
 make eval-report   # rewrite grading.csv for the latest run under outputs/end_to_end_eval/, no model calls
 make eval-charts   # PNG charts and summary.csv in the latest run's charts/ folder, no model calls
 uv run cctv-eval --charts --all-runs   # pool every run into outputs/charts/
 ```
 
-The native Vite UI proxies `/api` to port 8000. `make eval` starts a new folder `outputs/end_to_end_eval/<local time>/` and does not change `configs/agent.yaml`. `--run <id>` continues that folder. It needs Azure credentials and reachable cameras. `--screenshot` (`uv run cctv-eval --screenshot`) also needs `make up` and `uv run playwright install chromium`. Questions live in `configs/eval_questions.yaml`.
+The native Vite UI proxies `/api` to port 8000. `make eval` creates separate dated runs with internet/weather tools disabled and enabled; it does not change `configs/agent.yaml`. A standard single run uses `uv run cctv-eval`; `--run <id>` continues that run. Evaluations need provider credentials and reachable cameras. `--screenshot` (`uv run cctv-eval --screenshot`) also needs `make up` and `uv run playwright install chromium`. Questions live in `configs/eval_questions.yaml`.
 
 ## Config and secrets
 
@@ -32,4 +34,4 @@ Read [`docs/AGENT.md`](docs/AGENT.md) before changing the Azure tool loop, camer
 
 ## Git
 
-Develop on `dev`. Notebooks and old experiment data live on branch `experiments` and tag `archive/experiments`.
+Develop on `dev`. The apron stand-state VLM benchmark lives on branch `evaluation` (top-level `eval/`, not `src/cctv/eval/`). Notebooks and old experiment data live on branch `experiments` and tag `archive/experiments`.

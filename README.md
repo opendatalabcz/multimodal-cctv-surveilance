@@ -60,11 +60,13 @@ See [frontend/README.md](frontend/README.md) for Docker details.
 make eval
 ```
 
-`make eval` runs each question in `configs/eval_questions.yaml` across all enabled models before moving to the next question, in a fresh chat, at verbosity medium and that model's catalog reasoning default (`medium` for the reasoning models). It runs up to four independent cases concurrently by default; `--workers N` changes that limit. GPT-6.1 Terra also runs reasoning low and high at verbosity medium for each question. `--verbosity low` still runs that one level for every model that allows it. Every invocation starts a new run folder under `outputs/end_to_end_eval/`, named with the local time (`2026-11-17T113445`). A second call does not skip or overwrite the previous run. `run.json` in that folder records the id and start time. Models that can set verbosity keep their answers in `medium/`. Terra's extra efforts sit in `reasoning-low/medium/` and `reasoning-high/medium/`. GPT-4o has reasoning and verbosity locked, so its question folders sit directly under the model. The API does not need to be running. Azure credentials and reachable cameras do. The command does not change `configs/agent.yaml`.
+`make eval` compares two full runs across all questions and enabled models: first with internet and weather tools disabled, then with both enabled. Each condition gets a separate dated run folder under `outputs/end_to_end_eval/`; `run.json` records its tool settings, and each `result.json` records the tools actually called. Within each run, every question uses a fresh chat at medium verbosity and that model's catalog reasoning default (`medium` for reasoning-capable models). GPT-6.1 Terra also runs reasoning low and high at medium verbosity. Up to eight cases run concurrently by default. `--workers N` changes that limit. This comparison does not change `configs/agent.yaml`. It makes more model calls than a single evaluation and may incur additional API costs. The API credentials and reachable cameras are required; the API server itself does not need to be running.
+
+To run one standard evaluation using the current tool settings instead of the paired comparison, use `uv run cctv-eval`. The `--compare-tools` option is also available on that command.
 
 ```bash
 uv run cctv-eval --model gpt-4o --question charles-bridge-walk
-uv run cctv-eval --workers 2
+uv run cctv-eval --compare-tools --workers 2
 uv run cctv-eval --run 2026-11-17T113445
 uv run cctv-eval --run 2026-11-17T113445 --verbosity low --force
 uv run cctv-eval --screenshot
@@ -93,11 +95,12 @@ uv run cctv-eval --charts --run 2026-11-17T113445
 uv run cctv-eval --charts --all-runs
 ```
 
-`make eval-charts` makes no model calls. It writes PNG charts and `summary.csv` into `charts/` inside the latest run folder (`--run` picks another). `--all-runs` pools every run under `outputs/end_to_end_eval/` and writes to `outputs/charts/`, which sits outside that folder because the runner treats any folder there that is not a run id as old results. The charts need matplotlib, which `make install_dev` installs.
+`make eval-charts` makes no model calls. It writes PNG charts and `summary.csv` into `charts/` inside the latest run folder (`--run` picks another). `--all-runs` pools every run under `outputs/end_to_end_eval/` and writes to `outputs/charts/`, which sits outside that folder because the runner treats any folder there that is not a run id as old results. The charts use plotnine and are installed by `make install_dev`.
 
-- `duration.png` and `duration_per_call.png` plot one dot per case, colored by run, with the median as a black line. Duration includes camera fetches.
+- `duration.png` and `duration_per_call.png` show horizontal distributions per model/configuration, with each case as a dot. Duration includes camera fetches; per-call duration is an estimate, not individual call timing.
 - `tokens.png` and `model_calls.png` show mean input and output tokens and mean model calls per case.
 - `retrieval.png` and `selection.png` show mean precision and recall against `expected_cameras`. Selection reads low when a model correctly leaves out a camera that returned a placeholder image.
+- `success.png` compares the share of cases completed successfully.
 - `correctness.png` shows the hand-entered scores from each run's `grading.csv`. It stays empty until those columns are filled in.
 - `duration_by_run.png` (only with `--all-runs`) draws a median line per model over the runs in which it appears.
 - `summary.csv` holds the numbers behind the charts: case count, failed count, medians, means, and run count per model and verbosity.

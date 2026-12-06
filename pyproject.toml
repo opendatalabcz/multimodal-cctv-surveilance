@@ -24,8 +24,8 @@ cctv-eval = "cctv.eval.cli:main"
 [dependency-groups]
 dev = [
     "httpx",
-    "matplotlib>=3.11.2",
     "playwright",
+    "plotnine>=0.15.9",
     "pytest",
 ]
 

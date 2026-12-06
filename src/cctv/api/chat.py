@@ -11,9 +11,11 @@ from cctv.analysis.azure_vision import ProgressCallback, chat_with_tools
 from cctv.api.schemas import ChatMessage, ImageAnnotation, PresentedImage
 from cctv.api.store import Conversation, image_urls_for_paths
 from cctv.api.turn_log import append_turn_log, tool_names_from_messages
-from cctv.config.agent_yaml import load_agent_config
+from cctv.config.agent_yaml import load_agent_config, with_effective_models
+from cctv.config.effective import normalize_agent_config
 from cctv.config.models import (
     DEFAULT_MAX_IMAGES_PER_REQUEST,
+    AgentConfig,
     clamp_reasoning,
     clamp_verbosity,
     model_by_id,
@@ -86,6 +88,7 @@ def run_chat_turn(
     user_content: str,
     *,
     config: AzureOpenAIConfig | None = None,
+    agent_config: AgentConfig | None = None,
     on_progress: ProgressCallback | None = None,
     model: str | None = None,
     reasoning: str | None = None,
@@ -93,10 +96,14 @@ def run_chat_turn(
 ) -> tuple[Conversation, dict[str, Any]]:
     """Run one user message.
 
-    ``model``, ``reasoning``, and ``verbosity`` override the saved selection for
-    this call only. They are not written to ``configs/agent.yaml``.
+    ``agent_config``, ``model``, ``reasoning``, and ``verbosity`` override the saved
+    selection for this call only. They are not written to ``configs/agent.yaml``.
     """
-    agent_config = load_agent_config()
+    agent_config = (
+        with_effective_models(normalize_agent_config(agent_config))
+        if agent_config is not None
+        else load_agent_config()
+    )
     if model is not None:
         chosen = model_by_id(agent_config.models, model)
         if chosen is None:

@@ -60,7 +60,9 @@ def default_output_dir() -> Path:
 
 
 # 2026-11-17T113445 or 2026-11-17T113445-2 when that second already has a folder.
-_RUN_ID = re.compile(r"\d{4}-\d{2}-\d{2}T\d{6}(?:-\d+)?")
+_RUN_ID = re.compile(
+    r"\d{4}-\d{2}-\d{2}T\d{6}(?:-(?:tools-off|tools-on))?(?:-\d+)?"
+)
 
 
 def new_run_id(moment: datetime | None = None) -> str:
@@ -68,14 +70,23 @@ def new_run_id(moment: datetime | None = None) -> str:
     return current.strftime("%Y-%m-%dT%H%M%S")
 
 
-def allocate_run_dir(root: Path, moment: datetime | None = None) -> Path:
+def allocate_run_dir(
+    root: Path,
+    moment: datetime | None = None,
+    *,
+    metadata: dict[str, Any] | None = None,
+) -> Path:
     """Create a new run folder named with the local time. Adopts a pre-run layout first."""
     root.mkdir(parents=True, exist_ok=True)
     adopt_legacy_run(root)
     current = moment.astimezone() if moment is not None else datetime.now().astimezone()
-    destination = _unique_run_dir(root, new_run_id(current))
+    run_id = new_run_id(current)
+    condition = (metadata or {}).get("tool_condition")
+    if condition in {"tools-off", "tools-on"}:
+        run_id = f"{run_id}-{condition}"
+    destination = _unique_run_dir(root, run_id)
     destination.mkdir()
-    _write_run_meta(destination, current.isoformat(timespec="seconds"))
+    _write_run_meta(destination, current.isoformat(timespec="seconds"), metadata=metadata)
     return destination
 
 
@@ -110,6 +121,7 @@ def open_eval_run(
     question: str | None = None,
     config: AgentConfig | None = None,
     questions: list[EvalQuestion] | None = None,
+    run_metadata: dict[str, Any] | None = None,
 ) -> Path:
     """Validate the matrix, then open a new run or an existing one.
 
@@ -121,7 +133,7 @@ def open_eval_run(
     build_cases(agent, loaded_questions, model=model, verbosity=verbosity, question=question)
     if run_id is not None:
         return resolve_run_dir(root, run_id)
-    return allocate_run_dir(root)
+    return allocate_run_dir(root, metadata=run_metadata)
 
 
 def adopt_legacy_run(root: Path) -> Path | None:
@@ -184,8 +196,13 @@ def _legacy_started_at(folders: list[Path]) -> str:
     return datetime.fromtimestamp(oldest).astimezone().isoformat(timespec="seconds")
 
 
-def _write_run_meta(destination: Path, started_at: str) -> None:
-    payload = {"id": destination.name, "started_at": started_at}
+def _write_run_meta(
+    destination: Path,
+    started_at: str,
+    *,
+    metadata: dict[str, Any] | None = None,
+) -> None:
+    payload = {"id": destination.name, "started_at": started_at, **(metadata or {})}
     (destination / "run.json").write_text(
         json.dumps(payload, indent=2) + "\n",
         encoding="utf-8",
@@ -263,7 +280,7 @@ def run_eval(
     force: bool = False,
     screenshot: bool = False,
     ui_url: str = UI_URL,
-    workers: int = 4,
+    workers: int = 8,
     config: AgentConfig | None = None,
     questions: list[EvalQuestion] | None = None,
 ) -> EvalSummary:
@@ -327,7 +344,11 @@ def _run_case(
     started = time.perf_counter()
     try:
         conversation = Conversation(id=uuid.uuid4().hex)
-        kwargs: dict[str, Any] = {"model": case.model_id, "reasoning": applied_reasoning}
+        kwargs: dict[str, Any] = {
+            "agent_config": config,
+            "model": case.model_id,
+            "reasoning": applied_reasoning,
+        }
         if case.verbosity is not None:
             kwargs["verbosity"] = case.verbosity
         _, result = run_chat_turn(conversation, case.question, **kwargs)
@@ -344,6 +365,7 @@ def _run_case(
         "verbosity": applied_verbosity,
         "verbosity_folder": case.verbosity,
         "reasoning": applied_reasoning,
+        "tools": config.tools.model_dump(),
         "success": bool(result.get("success")),
         "error": result.get("error"),
         "duration_ms": duration_ms,

@@ -12,6 +12,7 @@ RUN_B = "2026-11-21T100000"
 SINGLE_RUN_FILES = {
     "duration.png",
     "duration_per_call.png",
+    "success.png",
     "tokens.png",
     "model_calls.png",
     "retrieval.png",
@@ -83,6 +84,7 @@ def test_one_run_writes_charts_and_a_summary(tmp_path: Path) -> None:
     assert all(path.stat().st_size > 0 for path in written)
     row = _summary(run / "charts" / SUMMARY_NAME)[("gpt-4o", "", "")]
     assert (row["runs"], row["n"], row["failed"]) == ("1", "2", "1")
+    assert row["success_rate"] == "66.67"
     assert row["median_duration_ms"] == "2000.0"
     # prompt_tokens and completion_tokens count the same as input and output tokens.
     assert row["mean_input_tokens"] == "200.0"

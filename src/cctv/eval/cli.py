@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from cctv.config.agent_yaml import load_agent_config
-from cctv.eval.charts import ChartsUnavailable, write_charts
+from cctv.eval.charts import CANONICAL_MODEL_ORDER, ChartsUnavailable, write_charts
 from cctv.eval.report import write_grading_sheet
 from cctv.eval.runner import (
     default_output_dir,
@@ -28,8 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--workers",
         type=int,
-        default=4,
-        help="Maximum concurrent evaluation cases. Default: 4. Screenshots run sequentially.",
+        default=8,
+        help="Maximum concurrent evaluation cases. Default: 8. Screenshots run sequentially.",
     )
     parser.add_argument(
         "--verbosity",
@@ -49,6 +49,14 @@ def main(argv: list[str] | None = None) -> int:
         "--screenshot",
         action="store_true",
         help="Also save a UI screenshot. Needs make up, and asks the question again in the browser.",
+    )
+    parser.add_argument(
+        "--compare-tools",
+        action="store_true",
+        help=(
+            "Run two fresh evals: internet and weather both disabled, then both enabled. "
+            "Each condition gets its own run folder."
+        ),
     )
     parser.add_argument(
         "--report",
@@ -79,6 +87,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.charts and args.report:
         print("--charts and --report cannot be combined.", file=sys.stderr)
         return 2
+    if args.compare_tools and (
+        args.run or args.force or args.screenshot or args.report or args.charts or args.all_runs
+    ):
+        print(
+            "--compare-tools starts two new runs and cannot be combined with "
+            "--run, --force, --screenshot, --report, or --charts.",
+            file=sys.stderr,
+        )
+        return 2
     if args.charts:
         return _write_charts(root, run_id=args.run, all_runs=args.all_runs)
     if args.report:
@@ -91,6 +108,8 @@ def main(argv: list[str] | None = None) -> int:
         skipped_note = f", {skipped} unreadable skipped" if skipped else ""
         print(f"{_display(path)}: {rows} rows{skipped_note}")
         return 0
+    if args.compare_tools:
+        return _compare_tools(args, root)
     try:
         run_path = open_eval_run(
             root,
@@ -124,6 +143,47 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if summary.failures else 0
 
 
+def _compare_tools(args: argparse.Namespace, root: Path) -> int:
+    config = load_agent_config()
+    total_failures = 0
+    for enabled in (False, True):
+        condition = "tools-on" if enabled else "tools-off"
+        tools = config.tools.model_copy(update={"internet": enabled, "weather": enabled})
+        run_config = config.model_copy(update={"tools": tools})
+        run_metadata = {
+            "tool_condition": condition,
+            "tools": tools.model_dump(),
+        }
+        try:
+            run_path = open_eval_run(
+                root,
+                model=args.model,
+                verbosity=args.verbosity,
+                question=args.question,
+                config=run_config,
+                run_metadata=run_metadata,
+            )
+            print(f"{condition} run {_display(run_path)}", flush=True)
+            summary = run_eval(
+                output_dir=run_path,
+                model=args.model,
+                verbosity=args.verbosity,
+                question=args.question,
+                workers=args.workers,
+                config=run_config,
+            )
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        print(
+            f"{_display(run_path)}: {summary.completed} completed, "
+            f"{summary.skipped} skipped, {summary.failures} failed",
+            flush=True,
+        )
+        total_failures += summary.failures
+    return 1 if total_failures else 0
+
+
 def _write_charts(root: Path, *, run_id: str | None, all_runs: bool) -> int:
     if all_runs and run_id is not None:
         print("--all-runs pools every run, so it cannot be combined with --run.", file=sys.stderr)
@@ -138,10 +198,14 @@ def _write_charts(root: Path, *, run_id: str | None, all_runs: bool) -> int:
         else:
             run_paths = [resolve_run_dir(root, run_id)]
             out_dir = run_paths[0] / "charts"
+        catalog_ids = [model.id for model in load_agent_config().models]
+        ordered_ids = list(
+            dict.fromkeys([*CANONICAL_MODEL_ORDER, *catalog_ids])
+        )
         written = write_charts(
             run_paths,
             out_dir,
-            model_order=[model.id for model in load_agent_config().models],
+            model_order=ordered_ids,
         )
     except (ChartsUnavailable, ValueError) as exc:
         print(str(exc), file=sys.stderr)
