@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
 from cctv.config.agent_yaml import load_agent_config
+from cctv.config.models import AgentConfig
 from cctv.eval.charts import CANONICAL_MODEL_ORDER, ChartsUnavailable, write_charts
 from cctv.eval.report import write_grading_sheet
 from cctv.eval.runner import (
@@ -122,6 +124,7 @@ def main(argv: list[str] | None = None) -> int:
         print(str(exc), file=sys.stderr)
         return 2
     print(f"run {_display(run_path)}", flush=True)
+    run_config = _config_for_run(run_path) if args.run is not None else None
     try:
         summary = run_eval(
             output_dir=run_path,
@@ -131,6 +134,7 @@ def main(argv: list[str] | None = None) -> int:
             force=args.force,
             screenshot=args.screenshot,
             workers=args.workers,
+            config=run_config,
         )
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
@@ -141,6 +145,21 @@ def main(argv: list[str] | None = None) -> int:
         flush=True,
     )
     return 1 if summary.failures else 0
+
+
+def _config_for_run(run_path: Path) -> AgentConfig | None:
+    meta_path = run_path / "run.json"
+    try:
+        metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    saved_tools = metadata.get("tools") if isinstance(metadata, dict) else None
+    if not isinstance(saved_tools, dict):
+        return None
+    config = load_agent_config()
+    tools = config.tools.model_copy(update=saved_tools)
+    print(f"using saved tools from run.json: {tools.model_dump()}", flush=True)
+    return config.model_copy(update={"tools": tools})
 
 
 def _compare_tools(args: argparse.Namespace, root: Path) -> int:

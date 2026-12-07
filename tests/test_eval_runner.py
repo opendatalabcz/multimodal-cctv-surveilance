@@ -665,3 +665,49 @@ def test_cli_report_targets_the_requested_run(tmp_path: Path, monkeypatch) -> No
     assert main(["--report", "--run", "2026-11-13T103000"]) == 0
     assert (older.parent.parent / "grading.csv").is_file()
     assert main(["--report", "--run", "missing"]) == 2
+
+
+def test_cli_run_reuses_saved_tools_from_run_json(tmp_path: Path, monkeypatch) -> None:
+    run_dir = tmp_path / "2026-12-06T120335-tools-on"
+    run_dir.mkdir(parents=True)
+    (run_dir / "run.json").write_text(
+        json.dumps(
+            {
+                "id": run_dir.name,
+                "started_at": "2026-12-06T12:03:35+01:00",
+                "tool_condition": "tools-on",
+                "tools": {"internet": True, "weather": True, "annotations": True},
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("cctv.eval.cli.default_output_dir", lambda: tmp_path)
+    monkeypatch.setattr("cctv.eval.cli.load_agent_config", lambda: AgentConfig())
+    seen: list[dict] = []
+
+    def fake_run(**kwargs):
+        seen.append(kwargs)
+        return EvalSummary(failures=0, completed=1, skipped=0)
+
+    monkeypatch.setattr("cctv.eval.cli.run_eval", fake_run)
+
+    assert (
+        main(
+            [
+                "--run",
+                run_dir.name,
+                "--model",
+                "gpt-4o",
+                "--question",
+                _question().id,
+                "--force",
+            ]
+        )
+        == 0
+    )
+    assert len(seen) == 1
+    assert seen[0]["config"].tools.model_dump() == {
+        "internet": True,
+        "weather": True,
+        "annotations": True,
+    }

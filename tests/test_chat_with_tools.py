@@ -1673,3 +1673,76 @@ def test_valid_annotations_are_not_retried() -> None:
     assert result["annotation_retried"] is False
     assert result["annotations_dropped"] == 0
     assert len(sent) == 2
+
+
+def test_chat_with_tools_defaults_to_8000_max_tokens() -> None:
+    posted: list[dict] = []
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        posted.append(json)
+        response = MagicMock()
+        response.json.return_value = {
+            "choices": [
+                {
+                    "finish_reason": "tool_calls",
+                    "message": {
+                        "role": "assistant",
+                        "content": None,
+                        "tool_calls": [
+                            {
+                                "id": "call_submit",
+                                "type": "function",
+                                "function": {
+                                    "name": "submit_answer",
+                                    "arguments": json_mod.dumps({"answer": "All clear."}),
+                                },
+                            }
+                        ],
+                    },
+                }
+            ],
+            "usage": {},
+        }
+        return response
+
+    with patch("cctv.analysis.azure_vision.requests.post", side_effect=fake_post):
+        result = chat_with_tools(
+            [{"role": "user", "content": "Hello"}],
+            config=_fake_config(),
+        )
+
+    assert result["success"] is True
+    assert posted[0]["max_completion_tokens"] == 8000
+
+
+def test_no_submission_failure_reports_usage_and_finish_reason() -> None:
+    def fake_post(url, headers=None, json=None, timeout=None):
+        response = MagicMock()
+        response.json.return_value = {
+            "choices": [
+                {
+                    "finish_reason": "length",
+                    "message": {"role": "assistant", "content": "Draft"},
+                }
+            ],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 1500, "total_tokens": 1510},
+        }
+        return response
+
+    with patch("cctv.analysis.azure_vision.requests.post", side_effect=fake_post):
+        result = chat_with_tools(
+            [{"role": "user", "content": "Hello"}],
+            config=_fake_config(),
+        )
+
+    assert result["success"] is False
+    assert result["error"] == "The model did not submit an answer"
+    assert "messages" not in result
+    assert result["model_calls"] == 2
+    assert result["tool_rounds"] == 1
+    assert result["finish_reason"] == "length"
+    assert result["usage"] == {
+        "prompt_tokens": 20,
+        "completion_tokens": 3000,
+        "total_tokens": 3020,
+    }

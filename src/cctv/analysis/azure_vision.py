@@ -825,6 +825,9 @@ def _tool_error_message(tool_call: dict[str, Any], content: str) -> dict[str, An
 
 
 _NO_SUBMISSION = "The model did not submit an answer"
+# Reasoning/thinking tokens count toward the output limit, and multi-camera
+# submit_answer JSON plus annotations needs room.
+DEFAULT_CHAT_MAX_TOKENS = 8000
 
 
 def _finalize_submission(
@@ -882,7 +885,7 @@ def chat_with_tools(
     *,
     system_prompt: str | None = None,
     tools: list[dict[str, Any]] | None = None,
-    max_tokens: int = 1500,
+    max_tokens: int = DEFAULT_CHAT_MAX_TOKENS,
     max_tool_rounds: int = 3,
     request_timeout: int = 90,
     on_progress: ProgressCallback | None = None,
@@ -925,6 +928,19 @@ def chat_with_tools(
     force_submit = False
     rejected_prose: dict[str, Any] | None = None
     annotation_retried = False
+    last_finish_reason: str | None = None
+
+    def _no_submission_failure() -> dict[str, Any]:
+        return {
+            "success": False,
+            "error": _NO_SUBMISSION,
+            "usage": usage_total,
+            "model_calls": model_calls,
+            "tool_rounds": tool_rounds,
+            "finish_reason": last_finish_reason,
+            "fetched_camera_ids": _string_list([frame.camera_id for frame in fetched_frames]),
+            "requested_camera_ids": _string_list(requested_cameras),
+        }
 
     try:
         while tool_rounds <= max_tool_rounds:
@@ -965,6 +981,10 @@ def chat_with_tools(
                     metadata=metadata,
                     model_parameters=parameters,
                 )
+                last_finish_reason = (
+                    (result.get("incomplete_details") or {}).get("reason")
+                    or result.get("status")
+                )
                 message = _assistant_message_from_responses(result)
             else:
                 payload = _chat_completion_payload(
@@ -986,6 +1006,7 @@ def chat_with_tools(
                     metadata=metadata,
                     model_parameters=parameters,
                 )
+                last_finish_reason = result["choices"][0].get("finish_reason")
                 message = result["choices"][0]["message"]
             tool_calls = message.get("tool_calls") or []
             _add_usage(usage_total, result.get("usage"))
@@ -993,7 +1014,7 @@ def chat_with_tools(
 
             if not tool_calls:
                 if force_submit or tool_rounds >= max_tool_rounds:
-                    return {"success": False, "error": _NO_SUBMISSION}
+                    return _no_submission_failure()
                 conversation.append(message)
                 rejected_prose = message
                 force_submit = True
@@ -1007,7 +1028,7 @@ def chat_with_tools(
                 submission = _submission(_tool_call_arguments(submit_calls[0]))
                 if submission is None:
                     if force_submit:
-                        return {"success": False, "error": _NO_SUBMISSION}
+                        return _no_submission_failure()
                     conversation.append(message)
                     conversation.extend(
                         _tool_error_message(tool_call, empty_answer_error())
@@ -1057,7 +1078,7 @@ def chat_with_tools(
                 final["requested_camera_ids"] = _string_list(requested_cameras)
                 return final
             if force_submit:
-                return {"success": False, "error": _NO_SUBMISSION}
+                return _no_submission_failure()
 
             conversation.append(message)
             round_frames: list[FetchedFrame] = []

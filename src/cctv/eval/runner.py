@@ -368,6 +368,7 @@ def _run_case(
         "tools": config.tools.model_dump(),
         "success": bool(result.get("success")),
         "error": result.get("error"),
+        "finish_reason": result.get("finish_reason"),
         "duration_ms": duration_ms,
         # usage and model_calls cover every model call in the turn, not only the last one.
         "usage": result.get("usage") or {},
