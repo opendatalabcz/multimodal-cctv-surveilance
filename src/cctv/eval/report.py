@@ -88,6 +88,7 @@ def load_rows(
     skipped = 0
     for root in roots:
         manual = _existing_manual_scores(root / SHEET_NAME)
+        run_condition = _run_tool_condition(root)
         for result_file in sorted(root.rglob("result.json")):
             try:
                 data = json.loads(result_file.read_text(encoding="utf-8"))
@@ -100,6 +101,7 @@ def load_rows(
             folder = result_file.parent
             row = _row(data, folder.relative_to(root), expected_by_id, resolve)
             row["run"] = root.name
+            row["tool_condition"] = run_condition or _row_tool_condition(data)
             key = (row["model"], row["verbosity"], row["reasoning"], row["question_id"])
             row.update(manual.get(key, {column: "" for column in MANUAL_COLUMNS}))
             rows.append(row)
@@ -113,6 +115,30 @@ def load_rows(
         )
     )
     return rows, skipped
+
+
+def _run_tool_condition(root: Path) -> str:
+    meta_path = root / "run.json"
+    try:
+        metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        metadata = None
+    if isinstance(metadata, dict) and isinstance(metadata.get("tool_condition"), str):
+        return metadata["tool_condition"]
+    if root.name.endswith("-tools-on"):
+        return "tools-on"
+    if root.name.endswith("-tools-off"):
+        return "tools-off"
+    return ""
+
+
+def _row_tool_condition(data: dict[str, Any]) -> str:
+    tools = data.get("tools")
+    if not isinstance(tools, dict):
+        return ""
+    if tools.get("internet") or tools.get("weather"):
+        return "tools-on"
+    return "tools-off"
 
 
 def _catalog_resolver() -> CameraResolver:

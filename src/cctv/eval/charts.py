@@ -21,8 +21,9 @@ from cctv.eval.report import CameraResolver, load_rows
 FIGURE_WIDTH = 9.2
 SUMMARY_NAME = "summary.csv"
 VERBOSITY_ORDER = ["high", "medium", "low"]
-GroupKey = tuple[str, str, str]
+GroupKey = tuple[str, str, str, str]
 REASONING_ORDER = ["high", "medium", "low"]
+TOOL_CONDITION_ORDER = ["tools-off", "tools-on", ""]
 
 DISPLAY_NAMES: dict[str, str] = {
     "gpt-6-astra": "GPT-6 Astra",
@@ -90,12 +91,23 @@ def write_charts(
     if not done:
         raise ValueError("No successful results to chart.")
     pooled = len(run_roots) > 1
+    distinct_conditions = {
+        str(row.get("tool_condition") or "")
+        for row in rows
+        if row.get("tool_condition")
+    }
+    split_tools = pooled and len(distinct_conditions) > 1
     effective_order = list(model_order) if model_order else list(CANONICAL_MODEL_ORDER)
     order = {model: index for index, model in enumerate(effective_order)}
-    keys = _ordered_keys(rows, order)
-    by_group = {key: [row for row in done if _key(row) == key] for key in keys}
-    failed = {key: sum(1 for row in rows if _key(row) == key) - len(by_group[key]) for key in keys}
-    labels = _build_labels(keys, by_group, pooled)
+    keys = _ordered_keys(rows, order, split_tools=split_tools)
+    by_group = {
+        key: [row for row in done if _key(row, split_tools=split_tools) == key] for key in keys
+    }
+    failed = {
+        key: sum(1 for row in rows if _key(row, split_tools=split_tools) == key) - len(by_group[key])
+        for key in keys
+    }
+    labels = _build_labels(keys, by_group, pooled, split_tools=split_tools)
     colors = [_group_color(key, order) for key in keys]
 
     counts = {len(by_group[key]) for key in keys if by_group[key]}
@@ -154,7 +166,7 @@ def write_charts(
             [
                 (
                     "Success rate",
-                    [_success_rate(by_group[key], rows, key) for key in keys],
+                    [_success_rate(by_group[key], rows, key, split_tools=split_tools) for key in keys],
                     "#0d9488",
                 )
             ],
@@ -275,21 +287,32 @@ def _plotnine() -> tuple[Any, Any]:
     return plotnine, pd
 
 
-def _key(row: dict[str, Any]) -> GroupKey:
-    return (str(row["model"]), str(row["verbosity"]), str(row.get("reasoning") or ""))
+def _key(row: dict[str, Any], *, split_tools: bool = False) -> GroupKey:
+    condition = str(row.get("tool_condition") or "") if split_tools else ""
+    return (str(row["model"]), str(row["verbosity"]), str(row.get("reasoning") or ""), condition)
 
 
-def _ordered_keys(rows: list[dict[str, Any]], order: dict[str, int]) -> list[GroupKey]:
-    keys = {_key(row) for row in rows}
+def _ordered_keys(
+    rows: list[dict[str, Any]],
+    order: dict[str, int],
+    *,
+    split_tools: bool = False,
+) -> list[GroupKey]:
+    keys = {_key(row, split_tools=split_tools) for row in rows}
     canonical = {m: i for i, m in enumerate(CANONICAL_MODEL_ORDER)}
 
-    def sort_key(key: GroupKey) -> tuple[int, int, str, int, int]:
-        model, verbosity, reasoning = key
+    def sort_key(key: GroupKey) -> tuple[int, int, str, int, int, int]:
+        model, verbosity, reasoning, condition = key
         verbosity_rank = (
             VERBOSITY_ORDER.index(verbosity) if verbosity in VERBOSITY_ORDER else len(VERBOSITY_ORDER)
         )
         reasoning_rank = (
             REASONING_ORDER.index(reasoning) if reasoning in REASONING_ORDER else len(REASONING_ORDER)
+        )
+        condition_rank = (
+            TOOL_CONDITION_ORDER.index(condition)
+            if condition in TOOL_CONDITION_ORDER
+            else len(TOOL_CONDITION_ORDER)
         )
         return (
             order.get(model, len(order)),
@@ -297,6 +320,7 @@ def _ordered_keys(rows: list[dict[str, Any]], order: dict[str, int]) -> list[Gro
             model,
             verbosity_rank,
             reasoning_rank,
+            condition_rank,
         )
 
     return sorted(keys, key=sort_key)
@@ -312,10 +336,12 @@ def _build_labels(
     keys: list[GroupKey],
     by_group: dict[GroupKey, list[dict[str, Any]]],
     pooled: bool,
+    *,
+    split_tools: bool = False,
 ) -> list[str]:
     verbosities_per_model: dict[str, set[str]] = {}
     reasonings_per_model: dict[str, set[str]] = {}
-    for model, verbosity, reasoning in keys:
+    for model, verbosity, reasoning, _condition in keys:
         if verbosity:
             verbosities_per_model.setdefault(model, set()).add(verbosity)
         if reasoning:
@@ -326,7 +352,7 @@ def _build_labels(
 
     labels: list[str] = []
     for key in keys:
-        model, verbosity, reasoning = key
+        model, verbosity, reasoning, condition = key
         group_rows = by_group[key]
         name = _display_model(model)
         qualifiers: list[str] = []
@@ -339,6 +365,9 @@ def _build_labels(
             qualifiers.append(f"{reasoning} reasoning")
         elif reasoning and reasoning not in ("medium", "default"):
             qualifiers.append(f"{reasoning} reasoning")
+
+        if split_tools and condition:
+            qualifiers.append(condition.replace("-", " "))
 
         if vary_n:
             qualifiers.append(f"n={len(group_rows)}")
@@ -366,7 +395,7 @@ def _group_color(key: GroupKey, order: dict[str, int]) -> str:
         "#475569",
         "#0891b2",
     ]
-    model, _verbosity, _reasoning = key
+    model, _verbosity, _reasoning, _condition = key
     index = order.get(model, len(order) + sum(ord(char) for char in model))
     return palette[index % len(palette)]
 
@@ -400,8 +429,10 @@ def _success_rate(
     successful: list[dict[str, Any]],
     rows: list[dict[str, Any]],
     key: GroupKey,
+    *,
+    split_tools: bool = False,
 ) -> float:
-    total = sum(1 for row in rows if _key(row) == key)
+    total = sum(1 for row in rows if _key(row, split_tools=split_tools) == key)
     return 100 * len(successful) / total if total else math.nan
 
 

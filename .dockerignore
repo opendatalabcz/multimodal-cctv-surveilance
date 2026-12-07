@@ -5,7 +5,8 @@ __pycache__
 *.py[cod]
 .env
 .env.*
-camera_images
+camera_images/*
+!camera_images/previews
 raw_videos
 outputs
 logs

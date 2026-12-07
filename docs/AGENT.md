@@ -82,7 +82,7 @@ cameras:
 tools:
   internet: false   # Internet search (web_search via DuckDuckGo)
   weather: false    # Open-Meteo measured/forecast data
-  annotations: false  # Draw model highlights on shown frames
+  annotations: true   # Draw model highlights on shown frames
 models:
   - id: gpt-5.6-luna
     label: GPT-5.6 Luna

@@ -21,6 +21,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src ./src
 COPY configs ./configs
+COPY camera_images/previews ./camera_images/previews
 COPY --from=frontend-build /frontend/dist ./frontend/dist
 RUN uv sync --frozen --no-dev \
     && useradd --system --create-home app \

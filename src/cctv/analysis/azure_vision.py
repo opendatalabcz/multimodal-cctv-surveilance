@@ -185,6 +185,14 @@ def analyze_images(
             "model": config.model,
         }
     except requests.exceptions.RequestException as exc:
+        if "content_policy_violation" in str(exc):
+            return {
+                "success": False,
+                "error": (
+                    "Provider content safety blocked one of the camera frames "
+                    "(content_policy_violation). Try re-asking or checking another camera."
+                ),
+            }
         return {"success": False, "error": f"Model API request failed: {exc}"}
     except Exception as exc:
         return {"success": False, "error": f"Unexpected error: {exc}"}
@@ -1224,6 +1232,14 @@ def chat_with_tools(
 
         return {"success": False, "error": f"Exceeded max tool rounds ({max_tool_rounds})"}
     except requests.exceptions.RequestException as exc:
+        if "content_policy_violation" in str(exc):
+            return {
+                "success": False,
+                "error": (
+                    "Provider content safety blocked one of the camera frames "
+                    "(content_policy_violation). Try re-asking or checking another camera."
+                ),
+            }
         return {"success": False, "error": f"Model API request failed: {exc}"}
     except Exception as exc:
         return {"success": False, "error": f"Unexpected error: {exc}"}
