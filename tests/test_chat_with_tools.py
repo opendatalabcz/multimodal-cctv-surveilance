@@ -1746,3 +1746,40 @@ def test_no_submission_failure_reports_usage_and_finish_reason() -> None:
         "completion_tokens": 3000,
         "total_tokens": 3020,
     }
+
+
+def test_responses_payload_preserves_image_detail_high() -> None:
+    payload = _responses_payload(
+        [
+            {"role": "user", "content": "Check camera"},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "Latest still:"},
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": "data:image/jpeg;base64,/9j/2Q==",
+                            "detail": "high",
+                        },
+                    },
+                    {
+                        "type": "image_url",
+                        "image_url": "data:image/jpeg;base64,/9j/2Q==",
+                    },
+                ],
+            },
+        ],
+        _fake_config(),
+    )
+
+    image_parts = [
+        part
+        for item in payload["input"]
+        if isinstance(item.get("content"), list)
+        for part in item["content"]
+        if part.get("type") == "input_image"
+    ]
+    assert len(image_parts) == 2
+    assert image_parts[0]["detail"] == "high"
+    assert image_parts[1]["detail"] == "high"

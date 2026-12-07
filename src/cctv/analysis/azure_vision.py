@@ -398,8 +398,15 @@ def _responses_content(content: Any, *, role: str) -> list[dict[str, Any]] | str
         elif part_type == "image_url":
             image = part.get("image_url")
             url = image.get("url") if isinstance(image, dict) else image
+            detail = image.get("detail") if isinstance(image, dict) else None
             if url:
-                parts.append({"type": "input_image", "image_url": url})
+                parts.append(
+                    {
+                        "type": "input_image",
+                        "image_url": url,
+                        "detail": detail or "high",
+                    }
+                )
     return parts
 
 
