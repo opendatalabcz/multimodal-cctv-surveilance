@@ -7,16 +7,19 @@ These notes capture the methodological rationale for the photometric preprocessi
 ## 1. Interactive Pipeline Design (Chapter 6 — Implementation)
 
 - **Three independently toggleable stages (`configs/agent.yaml` and Config panel UI):**
+
   1. **Bilateral denoising (`denoise`):** $5\times5$ edge-preserving bilateral filter ($\sigma_s = 2.0$, $\sigma_r = 18.0$) applied strictly to the luminance channel ($Y$ in $\text{YCbCr}$). Suppresses sensor noise and flat-region $8\times8$ JPEG macroblock mosquitoes while keeping sharp intensity transitions across vehicle silhouettes and architectural contours intact.
   2. **Contrast Limited Adaptive Histogram Equalization (`clahe`):** $8\times8$ tile grid with clip limit $2.0$ and bilinear inter-tile interpolation on the luminance channel ($Y$), leaving chrominance ($C_b, C_r$) unmodified. Expands local dynamic range in dark underpasses, night aprons, and shadowy waterhole treelines without shifting scene hue/saturation or turning uniform pure-black night sky grey.
   3. **Unsharp masking (`sharpen`):** Reconstructed RGB unsharp mask ($r = 1.2\text{ px}$, $\text{strength} = 110\%$, $\text{threshold} = 3$) to accentuate soft edges on H.264/HLS video livestreams while ignoring low-amplitude flat-region variations below the threshold.
 - **Canonical execution order (`Denoise -> CLAHE -> Sharpen`):**
   Regardless of the order in which switches are toggled in the UI, enabled stages always execute in this fixed order so that local contrast expansion (CLAHE) and high-frequency edge boosting (unsharp mask) do not amplify upstream compression or sensor noise.
 - **Artifact fidelity & caching isolation:**
+
   - Preprocessed frames are written as sibling JPEGs (e.g. `*_denoise_clahe.jpg`) and passed *both* to the VLM and to the chat UI / `cctv-eval` archive (`images/`). Human graders therefore score factual correctness against the exact pixel representation inspected by the model while retaining the raw frame on disk.
   - Offline catalog scene analysis (`Analyze missing` / `Re-analyze all`) continues to inspect raw camera stills so cached descriptions and scene tags in `configs/cameras.yaml` remain invariant to runtime UI toggles.
 
 ### Places to update in `6_implementation.tex`
+
 - **Table 6.1 (`tab:design-decisions`, row "Input representation"):** Update from *"omits classical enhancement (CLAHE, denoising)"* to note that raw JPEG stills (`detail: high`) remain the default baseline while an optional luminance-space photometric chain (`Denoise -> CLAHE -> Sharpen`) is exposed in `configs/agent.yaml`, the Config panel, and `cctv-eval`.
 - **Listing 6.2 (`lst:agent-yaml`) & Section 6.3:** Mention the `preprocessing` configuration block (`denoise`, `clahe`, `sharpen`).
 
