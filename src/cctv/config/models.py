@@ -209,11 +209,34 @@ class ToolsConfig(BaseModel):
     annotations: bool = False
 
 
+class PreprocessingConfig(BaseModel):
+    """Photometric frame preprocessing applied in fixed order: denoise -> clahe -> sharpen."""
+
+    denoise: bool = False
+    clahe: bool = False
+    sharpen: bool = False
+
+    def active_stages(self) -> tuple[str, ...]:
+        stages: list[str] = []
+        if self.denoise:
+            stages.append("denoise")
+        if self.clahe:
+            stages.append("clahe")
+        if self.sharpen:
+            stages.append("sharpen")
+        return tuple(stages)
+
+    @property
+    def any_enabled(self) -> bool:
+        return bool(self.denoise or self.clahe or self.sharpen)
+
+
 class AgentConfig(BaseModel):
     sectors: list[SectorConfig] = Field(default_factory=list)
     locations: list[LocationConfig] = Field(default_factory=list)
     cameras: list[CameraConfig] = Field(default_factory=list)
     tools: ToolsConfig = Field(default_factory=ToolsConfig)
+    preprocessing: PreprocessingConfig = Field(default_factory=PreprocessingConfig)
     models: list[ModelOption] = Field(default_factory=default_model_catalog)
     model: str = DEFAULT_MODEL_ID
     reasoning: dict[str, str] = Field(default_factory=dict)

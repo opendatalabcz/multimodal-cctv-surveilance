@@ -62,9 +62,11 @@ def default_output_dir() -> Path:
     return project_root() / "outputs" / "end_to_end_eval"
 
 
+RUN_CONDITIONS = ("tools-off", "tools-on", "preproc-off", "preproc-on")
+
 # 2026-11-17T113445 or 2026-11-17T113445-2 when that second already has a folder.
 _RUN_ID = re.compile(
-    r"\d{4}-\d{2}-\d{2}T\d{6}(?:-(?:tools-off|tools-on))?(?:-\d+)?"
+    r"\d{4}-\d{2}-\d{2}T\d{6}(?:-(?:tools-off|tools-on|preproc-off|preproc-on))?(?:-\d+)?"
 )
 
 
@@ -85,7 +87,7 @@ def allocate_run_dir(
     current = moment.astimezone() if moment is not None else datetime.now().astimezone()
     run_id = new_run_id(current)
     condition = (metadata or {}).get("tool_condition")
-    if condition in {"tools-off", "tools-on"}:
+    if condition in RUN_CONDITIONS:
         run_id = f"{run_id}-{condition}"
     destination = _unique_run_dir(root, run_id)
     destination.mkdir()
@@ -373,6 +375,7 @@ def _run_case(
         "verbosity_folder": case.verbosity,
         "reasoning": applied_reasoning,
         "tools": config.tools.model_dump(),
+        "preprocessing": config.preprocessing.model_dump(),
         "success": bool(result.get("success")),
         "error": result.get("error"),
         "finish_reason": result.get("finish_reason"),

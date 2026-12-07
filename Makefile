@@ -9,7 +9,7 @@ help:
 	@echo "api          Start FastAPI only"
 	@echo "ui           Start Vite only"
 	@echo "test         Run pytest (mocked HTTP)"
-	@echo "eval         Compare evals with internet/weather off vs on"
+	@echo "eval         Run 3-condition evals (tools-off, tools-on, preproc-on)"
 	@echo "eval-report  Rewrite grading.csv for the latest eval run (no model calls)"
 	@echo "eval-charts  Write charts and summary.csv for the latest eval run (no model calls)"
 
@@ -33,7 +33,7 @@ test:
 	uv run pytest
 
 eval:
-	uv run cctv-eval --compare-tools
+	uv run cctv-eval --compare-conditions
 
 eval-report:
 	uv run cctv-eval --report

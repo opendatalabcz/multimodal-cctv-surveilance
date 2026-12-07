@@ -23,7 +23,7 @@ SUMMARY_NAME = "summary.csv"
 VERBOSITY_ORDER = ["high", "medium", "low"]
 GroupKey = tuple[str, str, str, str]
 REASONING_ORDER = ["high", "medium", "low"]
-TOOL_CONDITION_ORDER = ["tools-off", "tools-on", ""]
+TOOL_CONDITION_ORDER = ["tools-off", "tools-on", "preproc-on", "preproc-off", ""]
 
 DISPLAY_NAMES: dict[str, str] = {
     "gpt-6-astra": "GPT-6 Astra",
@@ -50,6 +50,7 @@ SUMMARY_COLUMNS = [
     "model",
     "verbosity",
     "reasoning",
+    "condition",
     "runs",
     "n",
     "failed",
@@ -743,6 +744,7 @@ def _write_summary(
                     "model": key[0],
                     "verbosity": key[1],
                     "reasoning": key[2],
+                    "condition": key[3],
                     "runs": len({row["run"] for row in group}),
                     "n": len(group),
                     "failed": failed[key],

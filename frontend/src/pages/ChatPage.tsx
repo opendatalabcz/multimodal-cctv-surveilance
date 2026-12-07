@@ -49,6 +49,7 @@ export function ChatPage() {
     setLocationEnabled,
     setCameraEnabled,
     setToolEnabled,
+    setPreprocessingEnabled,
     setModel,
     setReasoning,
     setVerbosity,
@@ -128,6 +129,18 @@ export function ChatPage() {
       }
     },
     [setToolEnabled, loadConfig, refreshConversation],
+  )
+
+  const handleTogglePreprocessing = useCallback(
+    async (key: keyof AppConfig['preprocessing'], value: boolean) => {
+      try {
+        await setPreprocessingEnabled(key, value)
+        await refreshConversation()
+      } catch {
+        await loadConfig()
+      }
+    },
+    [setPreprocessingEnabled, loadConfig, refreshConversation],
   )
 
   const handleToggleSectorEnabled = useCallback(
@@ -230,6 +243,7 @@ export function ChatPage() {
                 error={configError}
                 onSave={handleSaveConfig}
                 onToggleTool={handleToggleTool}
+                onTogglePreprocessing={handleTogglePreprocessing}
                 onUpdateCamera={updateCamera}
                 onAddCamera={addCamera}
                 onRemoveCamera={removeCamera}
@@ -264,6 +278,7 @@ export function ChatPage() {
               error={configError}
               onSave={handleSaveConfig}
               onToggleTool={handleToggleTool}
+              onTogglePreprocessing={handleTogglePreprocessing}
               onUpdateCamera={updateCamera}
               onAddCamera={addCamera}
               onRemoveCamera={removeCamera}

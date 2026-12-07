@@ -26,7 +26,7 @@ from cctv.utils.paths import project_root
 
 
 _CAMERA_KEYS = ("sectors", "locations", "cameras")
-_AGENT_KEYS = ("tools", "models", "model", "reasoning", "verbosity")
+_AGENT_KEYS = ("tools", "preprocessing", "models", "model", "reasoning", "verbosity")
 
 
 def agent_config_path() -> Path:
@@ -178,10 +178,11 @@ def _catalog_document(models: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _agent_document(config: AgentConfig) -> dict[str, Any]:
-    """Tools, model catalog, selection, and non-default reasoning or verbosity."""
+    """Tools, preprocessing, model catalog, selection, and non-default reasoning or verbosity."""
     data = config.model_dump(mode="json", exclude_none=True)
     payload: dict[str, Any] = {
         "tools": data.get("tools", {}),
+        "preprocessing": data.get("preprocessing", {}),
         "models": _catalog_document(data.get("models", [])),
         "model": data.get("model"),
     }

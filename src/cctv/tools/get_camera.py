@@ -14,12 +14,18 @@ from cctv.config.effective import is_camera_effective
 from cctv.config.models import (
     DEFAULT_MAX_IMAGES_PER_REQUEST,
     CameraConfig,
+    PreprocessingConfig,
     model_by_id,
 )
+from cctv.fetch.preprocess import preprocess_image_file
 from cctv.tools.get_image import execute_get_image
 
 _FETCH_WORKERS = 4
 _ACTIVE_MAX_IMAGES: ContextVar[int | None] = ContextVar("_ACTIVE_MAX_IMAGES", default=None)
+_ACTIVE_PREPROCESSING: ContextVar[PreprocessingConfig | None] = ContextVar(
+    "_ACTIVE_PREPROCESSING",
+    default=None,
+)
 
 
 @contextmanager
@@ -29,6 +35,15 @@ def scoped_max_images(max_images: int) -> Generator[None]:
         yield
     finally:
         _ACTIVE_MAX_IMAGES.reset(token)
+
+
+@contextmanager
+def scoped_preprocessing(preprocessing: PreprocessingConfig | None) -> Generator[None]:
+    token = _ACTIVE_PREPROCESSING.set(preprocessing)
+    try:
+        yield
+    finally:
+        _ACTIVE_PREPROCESSING.reset(token)
 
 GET_CAMERA_IMAGE_TOOL: dict[str, Any] = {
     "type": "function",
@@ -136,8 +151,21 @@ def _disabled_result(query: str, camera: CameraConfig) -> dict[str, Any]:
     }
 
 
-def _fetch_one(query: str) -> tuple[dict[str, Any], str | None]:
+def _active_preprocessing() -> PreprocessingConfig:
+    active = _ACTIVE_PREPROCESSING.get()
+    if active is not None:
+        return active
+    return load_agent_config().preprocessing
+
+
+def _fetch_one(
+    query: str,
+    preprocessing: PreprocessingConfig | None = None,
+) -> tuple[dict[str, Any], str | None]:
+    from pathlib import Path
+
     config = load_agent_config()
+    active_preproc = preprocessing if preprocessing is not None else config.preprocessing
     camera = resolve_camera(query)
     if camera is None:
         return _unknown_result(query), None
@@ -149,16 +177,31 @@ def _fetch_one(query: str) -> tuple[dict[str, Any], str | None]:
     meta["camera_id"] = camera.id
     meta["camera_name"] = camera.name
     path = result.get("image_path")
+    if path and active_preproc.any_enabled:
+        source_file = Path(path)
+        if source_file.is_file():
+            processed = preprocess_image_file(source_file, active_preproc)
+            path = str(processed)
+            meta["filepath"] = path
+            meta["filename"] = processed.name
+            meta["size_bytes"] = processed.stat().st_size
+            meta["preprocessing"] = list(active_preproc.active_stages())
     return meta, path if path else None
 
 
-def _fetch_many(queries: list[str]) -> list[tuple[dict[str, Any], str | None]]:
+def _fetch_many(
+    queries: list[str],
+    preprocessing: PreprocessingConfig | None = None,
+) -> list[tuple[dict[str, Any], str | None]]:
     if len(queries) == 1:
-        return [_fetch_one(queries[0])]
+        return [_fetch_one(queries[0], preprocessing)]
     ordered: list[tuple[dict[str, Any], str | None] | None] = [None] * len(queries)
     workers = min(_FETCH_WORKERS, len(queries))
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = {pool.submit(_fetch_one, query): index for index, query in enumerate(queries)}
+        futures = {
+            pool.submit(_fetch_one, query, preprocessing): index
+            for index, query in enumerate(queries)
+        }
         for future in as_completed(futures):
             ordered[futures[future]] = future.result()
     return [item for item in ordered if item is not None]
@@ -203,12 +246,13 @@ def execute_get_camera_image(arguments: dict[str, Any] | None = None) -> dict[st
         }
 
     max_limit = _model_page_limit()
+    preprocessing = _active_preprocessing()
     offset = _nonnegative_int(args.get("offset"), 0)
     requested_limit = _nonnegative_int(args.get("limit"), max_limit)
     limit = min(max(1, requested_limit), max_limit)
     queries = all_queries[offset : offset + limit]
 
-    rows = _fetch_many(queries)
+    rows = _fetch_many(queries, preprocessing)
     results: list[dict[str, Any]] = []
     image_paths: list[str] = []
     image_labels: list[dict[str, str]] = []

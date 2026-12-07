@@ -12,18 +12,19 @@ make up            # full app in one Docker container at :8000 (make run is an a
 make api           # API only, for native development
 make ui            # Vite UI at :5173, for native development
 make test          # pytest, mocked HTTP, no live network
-make eval          # compare full evals with internet/weather off vs on
+make eval          # run 3-condition evals: tools-off (raw), tools-on (raw), preproc-on (denoise+CLAHE)
 make eval-report   # rewrite grading.csv for the latest run under outputs/end_to_end_eval/, no model calls
 make eval-charts   # PNG charts and summary.csv in the latest run's charts/ folder, no model calls
 uv run cctv-eval --charts --all-runs   # pool every run into outputs/charts/
 ```
 
-The native Vite UI proxies `/api` to port 8000. `make eval` creates separate dated runs with internet/weather tools disabled and enabled; it does not change `configs/agent.yaml`. A standard single run uses `uv run cctv-eval`; `--run <id>` continues that run. Evaluations need provider credentials and reachable cameras. `--screenshot` (`uv run cctv-eval --screenshot`) also needs `make up` and `uv run playwright install chromium`. Questions live in `configs/eval_questions.yaml`.
+The native Vite UI proxies `/api` to port 8000. `make eval` creates three separate dated runs (`tools-off`, `tools-on`, and `preproc-on` with bilateral denoise + CLAHE; `--compare-tools` and `--compare-preprocessing` run two-way subsets) without changing `configs/agent.yaml`. A standard single run uses `uv run cctv-eval`; `--run <id>` continues that run. Evaluations need provider credentials and reachable cameras. `--screenshot` (`uv run cctv-eval --screenshot`) also needs `make up` and `uv run playwright install chromium`. Questions live in `configs/eval_questions.yaml`.
 
 ## Config and secrets
 
 - Camera catalog, including scene analysis: [`configs/cameras.yaml`](configs/cameras.yaml).
-- Agent settings (models, which of those are enabled, selected model, tool flags): [`configs/agent.yaml`](configs/agent.yaml).
+- Agent settings (models, which of those are enabled, selected model, tool and preprocessing flags): [`configs/agent.yaml`](configs/agent.yaml).
+- Thesis rationale for preprocessing & 3-condition ablation design: [`docs/THESIS_PREPROCESSING_NOTES.md`](docs/THESIS_PREPROCESSING_NOTES.md).
 - Evaluation questions: [`configs/eval_questions.yaml`](configs/eval_questions.yaml).
 - The Config panel writes those two files.
 - Azure OpenAI, OpenRouter, and other secrets stay in the environment / FastAPI. Never put keys in the frontend.

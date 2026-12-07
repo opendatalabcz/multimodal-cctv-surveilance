@@ -27,6 +27,7 @@ interface ConfigPanelProps {
   error: string | null
   onSave: () => void
   onToggleTool: (key: keyof AppConfig['tools'], value: boolean) => void
+  onTogglePreprocessing: (key: keyof AppConfig['preprocessing'], value: boolean) => void
   onUpdateCamera: (cameraId: string, camera: Camera) => void
   onAddCamera: (sectorId: string, locationId: string) => void
   onRemoveCamera: (cameraId: string) => void
@@ -55,6 +56,7 @@ export function ConfigPanel({
   error,
   onSave,
   onToggleTool,
+  onTogglePreprocessing,
   onUpdateCamera,
   onAddCamera,
   onRemoveCamera,
@@ -250,6 +252,56 @@ export function ConfigPanel({
                     />
                   }
                   label="Image annotations"
+                />
+              </AccordionDetails>
+            </Accordion>
+
+            <Accordion
+              defaultExpanded={false}
+              disableGutters
+              sx={{
+                mt: 1,
+                border: 1,
+                borderColor: 'divider',
+                '&::before': { display: 'none' },
+              }}
+            >
+              <AccordionSummary expandIcon={<span aria-hidden>▾</span>}>
+                <Typography variant="subtitle2">Image preprocessing</Typography>
+              </AccordionSummary>
+              <AccordionDetails sx={{ pt: 0, display: 'flex', flexDirection: 'column' }}>
+                <Typography variant="caption" color="text.secondary" sx={{ mb: 0.5 }}>
+                  Applied to live camera frames in order: Denoise → CLAHE → Sharpen.
+                </Typography>
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={config.preprocessing?.denoise ?? false}
+                      onChange={(_, checked) => onTogglePreprocessing('denoise', checked)}
+                      disabled={isSaving}
+                    />
+                  }
+                  label="Bilateral denoising"
+                />
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={config.preprocessing?.clahe ?? false}
+                      onChange={(_, checked) => onTogglePreprocessing('clahe', checked)}
+                      disabled={isSaving}
+                    />
+                  }
+                  label="CLAHE contrast equalization"
+                />
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={config.preprocessing?.sharpen ?? false}
+                      onChange={(_, checked) => onTogglePreprocessing('sharpen', checked)}
+                      disabled={isSaving}
+                    />
+                  }
+                  label="Unsharp mask sharpening"
                 />
               </AccordionDetails>
             </Accordion>

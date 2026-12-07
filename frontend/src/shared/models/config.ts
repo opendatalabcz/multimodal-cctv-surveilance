@@ -69,6 +69,12 @@ interface ToolsConfig {
   annotations: boolean
 }
 
+export interface PreprocessingConfig {
+  denoise: boolean
+  clahe: boolean
+  sharpen: boolean
+}
+
 export interface ModelReasoning {
   choices: string[]
   default: string
@@ -89,6 +95,7 @@ export interface AppConfig {
   locations: Location[]
   cameras: Camera[]
   tools: ToolsConfig
+  preprocessing: PreprocessingConfig
   models: ModelOption[]
   model: string
   reasoning: Record<string, string>

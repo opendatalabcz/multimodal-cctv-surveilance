@@ -28,6 +28,8 @@ interface UseConfigResult {
   setSectorEnabled: (sectorId: string, enabled: boolean) => Promise<void>
   setLocationEnabled: (locationId: string, enabled: boolean) => Promise<void>
   setCameraEnabled: (cameraId: string, enabled: boolean) => Promise<void>
+  setToolEnabled: (key: keyof AppConfig['tools'], value: boolean) => Promise<void>
+  setPreprocessingEnabled: (key: keyof AppConfig['preprocessing'], value: boolean) => Promise<void>
   setModel: (modelId: string) => Promise<void>
   setReasoning: (effort: string) => Promise<void>
   setVerbosity: (level: string) => Promise<void>
@@ -64,6 +66,7 @@ function applyEnabledFlags(current: AppConfig, saved: AppConfig): AppConfig {
       cameraEnabled.has(camera.id) ? { ...camera, enabled: cameraEnabled.get(camera.id)! } : camera,
     ),
     tools: saved.tools,
+    preprocessing: saved.preprocessing,
     models: saved.models,
     model: saved.model,
     reasoning: saved.reasoning,
@@ -552,6 +555,41 @@ export function useConfig(): UseConfigResult {
     [config, savedConfig],
   )
 
+  const setPreprocessingEnabled = useCallback(
+    async (key: keyof AppConfig['preprocessing'], value: boolean) => {
+      if (!config) {
+        return
+      }
+      const previous = config
+      const nextLocal: AppConfig = {
+        ...config,
+        preprocessing: { ...config.preprocessing, [key]: value },
+      }
+      setConfig(nextLocal)
+      if (!savedConfig) {
+        return
+      }
+      const payload: AppConfig = {
+        ...savedConfig,
+        preprocessing: { ...savedConfig.preprocessing, [key]: value },
+      }
+      setError(null)
+      try {
+        const saved = await putConfig(payload)
+        setSavedConfig(saved)
+        setConfig((current) =>
+          current ? { ...current, preprocessing: saved.preprocessing } : saved,
+        )
+      } catch (err) {
+        setConfig(previous)
+        const message = err instanceof Error ? err.message : 'Failed to save config'
+        setError(message)
+        throw err instanceof Error ? err : new Error(message)
+      }
+    },
+    [config, savedConfig],
+  )
+
   return {
     config,
     isLoading,
@@ -577,6 +615,7 @@ export function useConfig(): UseConfigResult {
     setLocationEnabled,
     setCameraEnabled,
     setToolEnabled,
+    setPreprocessingEnabled,
     setModel,
     setReasoning,
     setVerbosity,

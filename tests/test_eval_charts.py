@@ -197,3 +197,21 @@ def test_cli_rejects_bad_chart_options(tmp_path: Path, monkeypatch, args: list[s
     monkeypatch.setattr("cctv.eval.cli.default_output_dir", lambda: root)
 
     assert main(args) == 2
+
+
+def test_pooled_three_conditions_split_rows_in_summary(tmp_path: Path) -> None:
+    off_dir = tmp_path / "2026-12-07T100000-tools-off"
+    on_dir = tmp_path / "2026-12-07T100500-tools-on"
+    pre_dir = tmp_path / "2026-12-07T101000-preproc-on"
+    _result(off_dir, "gpt-4o", None, "walk", duration_ms=1000)
+    _result(on_dir, "gpt-4o", None, "walk", duration_ms=2000)
+    _result(pre_dir, "gpt-4o", None, "walk", duration_ms=1500)
+
+    _charts([off_dir, on_dir, pre_dir], tmp_path / "charts")
+
+    with (tmp_path / "charts" / SUMMARY_NAME).open(newline="", encoding="utf-8") as handle:
+        by_condition = {row["condition"]: row for row in csv.DictReader(handle)}
+    assert list(by_condition) == ["tools-off", "tools-on", "preproc-on"]
+    assert by_condition["tools-off"]["median_duration_ms"] == "1000.0"
+    assert by_condition["tools-on"]["median_duration_ms"] == "2000.0"
+    assert by_condition["preproc-on"]["median_duration_ms"] == "1500.0"

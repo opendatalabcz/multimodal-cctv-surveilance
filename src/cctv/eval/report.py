@@ -125,18 +125,28 @@ def _run_tool_condition(root: Path) -> str:
         metadata = None
     if isinstance(metadata, dict) and isinstance(metadata.get("tool_condition"), str):
         return metadata["tool_condition"]
-    if root.name.endswith("-tools-on"):
-        return "tools-on"
-    if root.name.endswith("-tools-off"):
-        return "tools-off"
+    for suffix in ("tools-on", "tools-off", "preproc-on", "preproc-off"):
+        if root.name.endswith(f"-{suffix}"):
+            return suffix
     return ""
 
 
 def _row_tool_condition(data: dict[str, Any]) -> str:
     tools = data.get("tools")
+    preprocessing = data.get("preprocessing")
+    preproc_active = isinstance(preprocessing, dict) and any(
+        bool(preprocessing.get(stage)) for stage in ("denoise", "clahe", "sharpen")
+    )
+    tools_active = isinstance(tools, dict) and bool(
+        tools.get("internet") or tools.get("weather")
+    )
+    if preproc_active and tools_active:
+        return "tools-on+preproc-on"
+    if preproc_active:
+        return "preproc-on"
     if not isinstance(tools, dict):
         return ""
-    if tools.get("internet") or tools.get("weather"):
+    if tools_active:
         return "tools-on"
     return "tools-off"
 

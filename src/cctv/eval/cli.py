@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from cctv.config.agent_yaml import load_agent_config
-from cctv.config.models import AgentConfig
+from cctv.config.models import AgentConfig, PreprocessingConfig
 from cctv.eval.charts import CANONICAL_MODEL_ORDER, ChartsUnavailable, write_charts
 from cctv.eval.report import write_grading_sheet
 from cctv.eval.runner import (
@@ -53,11 +53,28 @@ def main(argv: list[str] | None = None) -> int:
         help="Also save a UI screenshot. Needs make up, and asks the question again in the browser.",
     )
     parser.add_argument(
+        "--compare-conditions",
+        action="store_true",
+        help=(
+            "Run three fresh isolated evals: baseline (tools-off, raw frames), "
+            "external tools enabled (tools-on, raw frames), and photometric preprocessing "
+            "enabled (preproc-on: bilateral denoise + CLAHE, tools off)."
+        ),
+    )
+    parser.add_argument(
         "--compare-tools",
         action="store_true",
         help=(
-            "Run two fresh evals: internet and weather both disabled, then both enabled. "
-            "Each condition gets its own run folder."
+            "Run two fresh evals with raw frames: internet and weather both disabled, "
+            "then both enabled. Each condition gets its own run folder."
+        ),
+    )
+    parser.add_argument(
+        "--compare-preprocessing",
+        action="store_true",
+        help=(
+            "Run two fresh evals with external tools disabled: raw frames (tools-off), "
+            "then bilateral denoise + CLAHE enabled (preproc-on)."
         ),
     )
     parser.add_argument(
@@ -89,11 +106,26 @@ def main(argv: list[str] | None = None) -> int:
     if args.charts and args.report:
         print("--charts and --report cannot be combined.", file=sys.stderr)
         return 2
-    if args.compare_tools and (
+    compare_flags = [
+        flag
+        for flag, active in (
+            ("--compare-conditions", args.compare_conditions),
+            ("--compare-tools", args.compare_tools),
+            ("--compare-preprocessing", args.compare_preprocessing),
+        )
+        if active
+    ]
+    if len(compare_flags) > 1:
+        print(
+            f"{' and '.join(compare_flags)} cannot be combined.",
+            file=sys.stderr,
+        )
+        return 2
+    if compare_flags and (
         args.run or args.force or args.screenshot or args.report or args.charts or args.all_runs
     ):
         print(
-            "--compare-tools starts two new runs and cannot be combined with "
+            f"{compare_flags[0]} starts fresh runs and cannot be combined with "
             "--run, --force, --screenshot, --report, or --charts.",
             file=sys.stderr,
         )
@@ -110,8 +142,12 @@ def main(argv: list[str] | None = None) -> int:
         skipped_note = f", {skipped} unreadable skipped" if skipped else ""
         print(f"{_display(path)}: {rows} rows{skipped_note}")
         return 0
+    if args.compare_conditions:
+        return _run_condition_sweep(args, root, conditions=("tools-off", "tools-on", "preproc-on"))
     if args.compare_tools:
-        return _compare_tools(args, root)
+        return _run_condition_sweep(args, root, conditions=("tools-off", "tools-on"))
+    if args.compare_preprocessing:
+        return _run_condition_sweep(args, root, conditions=("tools-off", "preproc-on"))
     try:
         run_path = open_eval_run(
             root,
@@ -153,26 +189,64 @@ def _config_for_run(run_path: Path) -> AgentConfig | None:
         metadata = json.loads(meta_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
-    saved_tools = metadata.get("tools") if isinstance(metadata, dict) else None
-    if not isinstance(saved_tools, dict):
+    if not isinstance(metadata, dict):
+        return None
+    saved_tools = metadata.get("tools")
+    saved_preproc = metadata.get("preprocessing")
+    if not isinstance(saved_tools, dict) and not isinstance(saved_preproc, dict):
         return None
     config = load_agent_config()
-    tools = config.tools.model_copy(update=saved_tools)
-    print(f"using saved tools from run.json: {tools.model_dump()}", flush=True)
-    return config.model_copy(update={"tools": tools})
+    updates: dict[str, object] = {}
+    if isinstance(saved_tools, dict):
+        tools = config.tools.model_copy(update=saved_tools)
+        print(f"using saved tools from run.json: {tools.model_dump()}", flush=True)
+        updates["tools"] = tools
+    if isinstance(saved_preproc, dict):
+        preproc = config.preprocessing.model_copy(update=saved_preproc)
+        print(f"using saved preprocessing from run.json: {preproc.model_dump()}", flush=True)
+        updates["preprocessing"] = preproc
+    return config.model_copy(update=updates)
 
 
-def _compare_tools(args: argparse.Namespace, root: Path) -> int:
+EVAL_PREPROCESSING_PRESET = PreprocessingConfig(denoise=True, clahe=True, sharpen=False)
+RAW_PREPROCESSING_PRESET = PreprocessingConfig(denoise=False, clahe=False, sharpen=False)
+
+
+def _condition_overrides(
+    config: AgentConfig,
+    condition: str,
+) -> tuple[AgentConfig, dict[str, object]]:
+    if condition == "tools-off":
+        tools = config.tools.model_copy(update={"internet": False, "weather": False})
+        preprocessing = RAW_PREPROCESSING_PRESET
+    elif condition == "tools-on":
+        tools = config.tools.model_copy(update={"internet": True, "weather": True})
+        preprocessing = RAW_PREPROCESSING_PRESET
+    elif condition == "preproc-on":
+        tools = config.tools.model_copy(update={"internet": False, "weather": False})
+        preprocessing = EVAL_PREPROCESSING_PRESET
+    else:
+        raise ValueError(f"Unsupported evaluation condition: {condition}")
+
+    run_config = config.model_copy(update={"tools": tools, "preprocessing": preprocessing})
+    run_metadata: dict[str, object] = {
+        "tool_condition": condition,
+        "tools": tools.model_dump(),
+        "preprocessing": preprocessing.model_dump(),
+    }
+    return run_config, run_metadata
+
+
+def _run_condition_sweep(
+    args: argparse.Namespace,
+    root: Path,
+    *,
+    conditions: tuple[str, ...],
+) -> int:
     config = load_agent_config()
     total_failures = 0
-    for enabled in (False, True):
-        condition = "tools-on" if enabled else "tools-off"
-        tools = config.tools.model_copy(update={"internet": enabled, "weather": enabled})
-        run_config = config.model_copy(update={"tools": tools})
-        run_metadata = {
-            "tool_condition": condition,
-            "tools": tools.model_dump(),
-        }
+    for condition in conditions:
+        run_config, run_metadata = _condition_overrides(config, condition)
         try:
             run_path = open_eval_run(
                 root,

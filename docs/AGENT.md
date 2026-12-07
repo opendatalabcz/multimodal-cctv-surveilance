@@ -23,7 +23,7 @@ Revisit Deep Agents only if you need long research traces, parallel subagents, o
 | `src/cctv/observability/` | Optional Langfuse tracing |
 | `src/cctv/utils/` | Azure env config and filesystem paths |
 | `configs/cameras.yaml` | Sector, location, and camera catalog, including scene analysis |
-| `configs/agent.yaml` | Model catalog, selected model, reasoning, verbosity, and tool flags |
+| `configs/agent.yaml` | Model catalog, selected model, reasoning, verbosity, tool flags, and preprocessing flags |
 
 ```mermaid
 flowchart LR
@@ -83,6 +83,10 @@ tools:
   internet: false   # Internet search (web_search via DuckDuckGo)
   weather: false    # Open-Meteo measured/forecast data
   annotations: true   # Draw model highlights on shown frames
+preprocessing:
+  denoise: false    # Edge-preserving bilateral filter on YCbCr luminance
+  clahe: false      # 8x8 tile CLAHE (clip_limit=2.0) on luminance
+  sharpen: false    # Unsharp masking (radius=1.2, percent=110, threshold=3)
 models:
   - id: gpt-5.6-luna
     label: GPT-5.6 Luna

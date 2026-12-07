@@ -711,3 +711,87 @@ def test_cli_run_reuses_saved_tools_from_run_json(tmp_path: Path, monkeypatch) -
         "weather": True,
         "annotations": True,
     }
+
+
+def test_cli_compares_three_isolated_conditions_for_make_eval(
+    monkeypatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("cctv.eval.cli.default_output_dir", lambda: tmp_path)
+    monkeypatch.setattr("cctv.eval.cli.load_agent_config", lambda: AgentConfig())
+    seen: list[dict] = []
+
+    def fake_run(**kwargs):
+        seen.append(kwargs)
+        return EvalSummary(failures=0, completed=1, skipped=0)
+
+    monkeypatch.setattr("cctv.eval.cli.run_eval", fake_run)
+
+    assert (
+        main(["--compare-conditions", "--model", "gpt-4o", "--question", _question().id]) == 0
+    )
+
+    assert [
+        (
+            item["config"].tools.model_dump(),
+            item["config"].preprocessing.model_dump(),
+        )
+        for item in seen
+    ] == [
+        (
+            {"internet": False, "weather": False, "annotations": False},
+            {"denoise": False, "clahe": False, "sharpen": False},
+        ),
+        (
+            {"internet": True, "weather": True, "annotations": False},
+            {"denoise": False, "clahe": False, "sharpen": False},
+        ),
+        (
+            {"internet": False, "weather": False, "annotations": False},
+            {"denoise": True, "clahe": True, "sharpen": False},
+        ),
+    ]
+    run_dirs = sorted(path for path in tmp_path.iterdir() if path.is_dir())
+    assert len(run_dirs) == 3
+    conditions = {
+        json.loads((path / "run.json").read_text(encoding="utf-8"))["tool_condition"]
+        for path in run_dirs
+    }
+    assert conditions == {"tools-off", "tools-on", "preproc-on"}
+
+
+def test_cli_compares_preprocessing_only_and_resumes_preproc_run(
+    monkeypatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("cctv.eval.cli.default_output_dir", lambda: tmp_path)
+    monkeypatch.setattr("cctv.eval.cli.load_agent_config", lambda: AgentConfig())
+    seen: list[dict] = []
+
+    def fake_run(**kwargs):
+        seen.append(kwargs)
+        return EvalSummary(failures=0, completed=1, skipped=0)
+
+    monkeypatch.setattr("cctv.eval.cli.run_eval", fake_run)
+
+    assert (
+        main(["--compare-preprocessing", "--model", "gpt-4o", "--question", _question().id]) == 0
+    )
+    assert len(seen) == 2
+    preproc_dir = next(path for path in tmp_path.iterdir() if path.name.endswith("-preproc-on"))
+
+    seen.clear()
+    assert (
+        main(["--run", preproc_dir.name, "--model", "gpt-4o", "--question", _question().id])
+        == 0
+    )
+    assert len(seen) == 1
+    assert seen[0]["config"].preprocessing.model_dump() == {
+        "denoise": True,
+        "clahe": True,
+        "sharpen": False,
+    }
+    assert seen[0]["config"].tools.model_dump() == {
+        "internet": False,
+        "weather": False,
+        "annotations": False,
+    }
+

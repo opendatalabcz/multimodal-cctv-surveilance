@@ -18,7 +18,7 @@ from cctv.analysis.presentation import (
     normalize_followups,
     select_presented_images,
 )
-from cctv.config.models import DEFAULT_MAX_IMAGES_PER_REQUEST
+from cctv.config.models import DEFAULT_MAX_IMAGES_PER_REQUEST, PreprocessingConfig
 from cctv.config.prompt import annotation_guidance
 from cctv.observability.tracing import (
     capture_images_enabled,
@@ -29,7 +29,7 @@ from cctv.observability.tracing import (
 )
 from cctv.api.turn_log import tool_names_from_messages
 from cctv.observability.usage import normalize_usage
-from cctv.tools.get_camera import _camera_queries, scoped_max_images
+from cctv.tools.get_camera import _camera_queries, scoped_max_images, scoped_preprocessing
 from cctv.tools.registry import default_tool_schemas, execute_tool
 from cctv.tools.submit_answer import (
     SUBMIT_ANSWER,
@@ -957,6 +957,7 @@ def chat_with_tools(
     transport: str = "chat_completions",
     max_images: int = DEFAULT_MAX_IMAGES_PER_REQUEST,
     annotations: bool = False,
+    preprocessing: PreprocessingConfig | None = None,
 ) -> dict[str, Any]:
     """Run a multi-turn Azure vision chat with function calling.
 
@@ -1158,7 +1159,7 @@ def chat_with_tools(
                 with start_tool(name=name or "tool", arguments=args) as tool_span:
                     tool_started = time.perf_counter()
                     try:
-                        with scoped_max_images(max_images):
+                        with scoped_max_images(max_images), scoped_preprocessing(preprocessing):
                             exec_result = execute_tool(name, args)
                     except Exception as exc:
                         tool_span.update(

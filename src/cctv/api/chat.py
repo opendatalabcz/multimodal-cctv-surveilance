@@ -153,6 +153,7 @@ def run_chat_turn(
                 for tool in active_tools
                 if isinstance(tool.get("function"), dict) and tool["function"].get("name")
             ],
+            "preprocessing": agent_config.preprocessing.model_dump(),
         },
     ) as turn:
         result = chat_with_tools(
@@ -167,6 +168,7 @@ def run_chat_turn(
             transport=transport,
             max_images=max_images,
             annotations=agent_config.tools.annotations,
+            preprocessing=agent_config.preprocessing,
         )
         if result.get("success"):
             turn.update(output=_assistant_text(result.get("analysis", "")))
@@ -182,6 +184,7 @@ def run_chat_turn(
             result,
             duration_ms=duration_ms,
             tools=agent_config.tools,
+            preprocessing=agent_config.preprocessing,
             turn_id=turn_id,
         )
         return conversation, result
@@ -204,6 +207,7 @@ def run_chat_turn(
         result,
         duration_ms=duration_ms,
         tools=agent_config.tools,
+        preprocessing=agent_config.preprocessing,
         turn_id=turn_id,
     )
     return conversation, result
@@ -215,25 +219,29 @@ def _write_turn_log(
     *,
     duration_ms: int,
     tools: Any,
+    preprocessing: Any = None,
     turn_id: str,
 ) -> None:
     usage = result.get("usage") or {}
-    append_turn_log(
-        {
-            "conversation_id": conversation.id,
-            "turn_id": turn_id,
-            "success": bool(result.get("success")),
-            "tool_rounds": result.get("tool_rounds"),
-            "tool_names": result.get("tool_names") or tool_names_from_messages(result.get("messages") or conversation.azure_messages),
-            "images": _logged_images(result.get("images") or []),
-            "image_count": result.get("image_count"),
-            "annotation_retried": result.get("annotation_retried"),
-            "annotations_dropped": result.get("annotations_dropped"),
-            "tokens": usage,
-            "duration_ms": duration_ms,
-            "model": result.get("model"),
-            "timestamp": result.get("timestamp"),
-            "config_tools": tools.model_dump() if hasattr(tools, "model_dump") else tools,
-            "error": result.get("error"),
-        }
-    )
+    entry: dict[str, Any] = {
+        "conversation_id": conversation.id,
+        "turn_id": turn_id,
+        "success": bool(result.get("success")),
+        "tool_rounds": result.get("tool_rounds"),
+        "tool_names": result.get("tool_names") or tool_names_from_messages(result.get("messages") or conversation.azure_messages),
+        "images": _logged_images(result.get("images") or []),
+        "image_count": result.get("image_count"),
+        "annotation_retried": result.get("annotation_retried"),
+        "annotations_dropped": result.get("annotations_dropped"),
+        "tokens": usage,
+        "duration_ms": duration_ms,
+        "model": result.get("model"),
+        "timestamp": result.get("timestamp"),
+        "config_tools": tools.model_dump() if hasattr(tools, "model_dump") else tools,
+        "error": result.get("error"),
+    }
+    if preprocessing is not None:
+        entry["config_preprocessing"] = (
+            preprocessing.model_dump() if hasattr(preprocessing, "model_dump") else preprocessing
+        )
+    append_turn_log(entry)
