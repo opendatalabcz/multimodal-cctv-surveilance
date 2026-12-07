@@ -23,7 +23,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Run each question across all enabled models at medium verbosity. "
-            "GPT-6.1 Terra also runs low and high reasoning at medium verbosity."
+            "GPT-6.1 Terra also runs low and high verbosity (at default reasoning) "
+            "and low and high reasoning (at medium verbosity)."
         ),
     )
     parser.add_argument("--model", help="Catalog model id. Default: every enabled model.")

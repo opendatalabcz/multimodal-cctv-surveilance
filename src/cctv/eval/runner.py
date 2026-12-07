@@ -32,10 +32,11 @@ from cctv.utils.paths import data_root, project_root
 
 
 # Every model runs once, at medium verbosity and its catalog reasoning default.
-# GPT-6.1 Terra also runs low and high reasoning at that same verbosity. It is the
-# visual-reasoning model, so the effort check sits there. An explicit --verbosity
-# still applies to every model that allows that level.
+# GPT-6.1 Terra also sweeps low/high verbosity (at default reasoning) and low/high
+# reasoning (at medium verbosity) so each run captures both axes. An explicit
+# --verbosity still applies to every model that allows that level.
 EVAL_FOCUS_MODEL_ID = "gpt-6.1-terra"
+VERBOSITY_SLICE = ("low", "high")
 REASONING_SLICE = ("low", "high")
 _PER_MODEL_CONCURRENCY = 2
 
@@ -244,6 +245,8 @@ def build_cases(
         for option in models:
             for level in _verbosity_levels(option, verbosity):
                 cases.append(_case(option, item, verbosity=level, reasoning=None))
+            for extra_level in _verbosity_slice(option, verbosity):
+                cases.append(_case(option, item, verbosity=extra_level, reasoning=None))
             for effort in _reasoning_slice(option, verbosity):
                 cases.append(_case(option, item, verbosity="medium", reasoning=effort))
     return cases
@@ -448,6 +451,22 @@ def _verbosity_levels(option: ModelOption, requested: str | None) -> list[str | 
     if control.default in control.choices:
         return [control.default]
     return [control.choices[0]]
+
+
+def _verbosity_slice(option: ModelOption, requested: str | None) -> list[str]:
+    """Low and high verbosity at default reasoning, for the focus model only."""
+    if option.id != EVAL_FOCUS_MODEL_ID:
+        return []
+    if requested is not None:
+        return []
+    control = option.verbosity
+    if control.locked or not control.choices:
+        return []
+    return [
+        level
+        for level in VERBOSITY_SLICE
+        if level in control.choices and level != control.default
+    ]
 
 
 def _reasoning_slice(option: ModelOption, verbosity: str | None) -> list[str]:

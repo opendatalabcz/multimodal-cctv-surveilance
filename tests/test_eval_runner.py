@@ -99,12 +99,14 @@ def test_matrix_skips_verbosity_folder_when_locked() -> None:
     assert case_dir(root, medium) == root / "gpt-5.6-luna" / "medium" / "charles-bridge-walk"
 
 
-def test_focus_model_adds_low_and_high_reasoning() -> None:
+def test_focus_model_adds_low_and_high_verbosity_and_reasoning() -> None:
     cases = build_cases(_with_focus(), load_questions())
     terra = [case for case in cases if case.model_id == EVAL_FOCUS_MODEL_ID]
     walk = [case for case in terra if case.question_id == "charles-bridge-walk"]
     assert {(case.verbosity, case.reasoning) for case in walk} == {
         ("medium", None),
+        ("low", None),
+        ("high", None),
         ("medium", "low"),
         ("medium", "high"),
     }
@@ -112,13 +114,17 @@ def test_focus_model_adds_low_and_high_reasoning() -> None:
     assert others
     assert {case.reasoning for case in others} == {None}
     root = Path("/tmp/eval-layout")
-    effort = next(case for case in walk if case.reasoning == "low")
-    assert case_dir(root, effort) == (
+    low_verb = next(case for case in walk if case.verbosity == "low")
+    low_effort = next(case for case in walk if case.reasoning == "low")
+    assert case_dir(root, low_verb) == (
+        root / EVAL_FOCUS_MODEL_ID / "low" / "charles-bridge-walk"
+    )
+    assert case_dir(root, low_effort) == (
         root / EVAL_FOCUS_MODEL_ID / "reasoning-low" / "medium" / "charles-bridge-walk"
     )
 
 
-def test_reasoning_slice_is_sent_at_medium_verbosity(tmp_path, monkeypatch) -> None:
+def test_focus_slices_are_sent_at_expected_defaults(tmp_path, monkeypatch) -> None:
     seen: list[dict] = []
 
     def record(conversation, content, **kwargs):
@@ -137,11 +143,15 @@ def test_reasoning_slice_is_sent_at_medium_verbosity(tmp_path, monkeypatch) -> N
     )
     assert [(item.get("verbosity"), item["reasoning"]) for item in seen] == [
         ("medium", "medium"),
+        ("low", "medium"),
+        ("high", "medium"),
         ("medium", "low"),
         ("medium", "high"),
     ]
     root = tmp_path / "out" / EVAL_FOCUS_MODEL_ID
     assert (root / "medium" / question.id / "result.json").is_file()
+    assert (root / "low" / question.id / "result.json").is_file()
+    assert (root / "high" / question.id / "result.json").is_file()
     assert (root / "reasoning-low" / "medium" / question.id / "result.json").is_file()
     assert (root / "reasoning-high" / "medium" / question.id / "result.json").is_file()
 
