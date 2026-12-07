@@ -224,7 +224,7 @@ def _write_turn_log(
             "turn_id": turn_id,
             "success": bool(result.get("success")),
             "tool_rounds": result.get("tool_rounds"),
-            "tool_names": tool_names_from_messages(result.get("messages") or conversation.azure_messages),
+            "tool_names": result.get("tool_names") or tool_names_from_messages(result.get("messages") or conversation.azure_messages),
             "images": _logged_images(result.get("images") or []),
             "image_count": result.get("image_count"),
             "annotation_retried": result.get("annotation_retried"),

@@ -5,12 +5,13 @@ import re
 import shutil
 import time
 import uuid
+from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from cctv.api.chat import run_chat_turn
 from cctv.api.store import Conversation
@@ -374,7 +375,7 @@ def _run_case(
         "usage": result.get("usage") or {},
         "model_calls": result.get("model_calls"),
         "tool_rounds": result.get("tool_rounds"),
-        "tool_names": tool_names_from_messages(result.get("messages") or []),
+        "tool_names": result.get("tool_names") or tool_names_from_messages(result.get("messages") or []),
         "requested_camera_ids": list(result.get("requested_camera_ids") or []),
         "fetched_camera_ids": list(result.get("fetched_camera_ids") or []),
         "followups": list(result.get("followups") or []),
@@ -503,7 +504,7 @@ def _write_result(destination: Path, payload: dict[str, Any]) -> None:
 
 
 @contextmanager
-def _preserved_agent_yaml() -> Iterator[None]:
+def _preserved_agent_yaml() -> Generator[None]:
     """Put the agent file back if the UI saved a model or verbosity change."""
     path = agent_config_path()
     original = path.read_text(encoding="utf-8") if path.is_file() else None

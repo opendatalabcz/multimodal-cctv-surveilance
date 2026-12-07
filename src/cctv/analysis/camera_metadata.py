@@ -60,7 +60,7 @@ def analyze_camera_metadata(
         [image_path],
         ANALYSIS_PROMPT,
         config=azure_config,
-        max_tokens=300,
+        max_tokens=1500,
     )
     if not result.get("success"):
         raise RuntimeError(str(result.get("error") or "Vision analysis failed"))

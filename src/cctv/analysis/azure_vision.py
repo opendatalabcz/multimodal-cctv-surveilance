@@ -27,8 +27,9 @@ from cctv.observability.tracing import (
     start_tool,
     tracing_enabled,
 )
+from cctv.api.turn_log import tool_names_from_messages
 from cctv.observability.usage import normalize_usage
-from cctv.tools.get_camera import _camera_queries
+from cctv.tools.get_camera import _camera_queries, scoped_max_images
 from cctv.tools.registry import default_tool_schemas, execute_tool
 from cctv.tools.submit_answer import (
     SUBMIT_ANSWER,
@@ -197,11 +198,15 @@ def _token_limit_field(config: ChatConfig, max_tokens: int) -> dict[str, int]:
 
 
 def _with_text_content(message: dict[str, Any]) -> dict[str, Any]:
-    """Send ``content: ""`` on tool-call turns. Some providers (Alibaba via OpenRouter)
-    reject a ``null`` content field even when ``tool_calls`` is present."""
-    if message.get("role") == "assistant" and message.get("content") is None:
-        return {**message, "content": ""}
-    return message
+    """Send ``content: ""`` on tool-call turns and strip Responses-only metadata."""
+    cleaned = {
+        key: value
+        for key, value in message.items()
+        if key not in ("reasoning_items", "model")
+    }
+    if cleaned.get("role") == "assistant" and cleaned.get("content") is None:
+        cleaned["content"] = ""
+    return cleaned
 
 
 def _chat_completion_payload(
@@ -244,6 +249,21 @@ def _auth_headers(config: ChatConfig) -> dict[str, str | None]:
     return headers
 
 
+_TRANSIENT_HTTP_STATUSES = frozenset({429, 500, 502, 503, 504})
+_MAX_HTTP_RETRIES = 2
+
+
+def _retry_delay(response: requests.Response | None, attempt: int) -> float:
+    if response is not None and isinstance(getattr(response, "headers", None), dict):
+        raw = response.headers.get("Retry-After")
+        if isinstance(raw, str):
+            try:
+                return min(max(float(raw.strip()), 0.1), 5.0)
+            except ValueError:
+                pass
+    return min(0.5 * (2**attempt), 5.0)
+
+
 def _post_json(
     url: str,
     payload: dict[str, Any],
@@ -251,9 +271,23 @@ def _post_json(
     *,
     timeout: int = 90,
 ) -> dict[str, Any]:
-    response = requests.post(url, headers=_auth_headers(config), json=payload, timeout=timeout)
-    _raise_for_azure_status(response)
-    return response.json()
+    for attempt in range(_MAX_HTTP_RETRIES + 1):
+        try:
+            response = requests.post(url, headers=_auth_headers(config), json=payload, timeout=timeout)
+            if (
+                not response.ok
+                and getattr(response, "status_code", None) in _TRANSIENT_HTTP_STATUSES
+                and attempt < _MAX_HTTP_RETRIES
+            ):
+                time.sleep(_retry_delay(response, attempt))
+                continue
+            _raise_for_azure_status(response)
+            return response.json()
+        except (requests.ConnectionError, requests.Timeout):
+            if attempt >= _MAX_HTTP_RETRIES:
+                raise
+            time.sleep(_retry_delay(None, attempt))
+    raise AssertionError("unreachable")
 
 
 def _post_chat_completion(
@@ -414,6 +448,7 @@ def _responses_input(
     messages: list[dict[str, Any]],
     *,
     max_images: int = DEFAULT_MAX_IMAGES_PER_REQUEST,
+    model: str | None = None,
 ) -> tuple[str, list[dict[str, Any]]]:
     """Turn stored chat messages into Responses instructions plus input items."""
     instructions: list[str] = []
@@ -435,7 +470,9 @@ def _responses_input(
             )
             continue
         tool_calls = message.get("tool_calls") or []
-        if role == "assistant":
+        if role == "assistant" and (
+            model is None or message.get("model") in (None, model)
+        ):
             items.extend(_stored_reasoning_items(message))
         content = _responses_content(message.get("content"), role=role or "user")
         has_text = (isinstance(content, str) and content) or (
@@ -467,7 +504,11 @@ def _responses_payload(
     tool_choice: dict[str, Any] | None = None,
     max_images: int = DEFAULT_MAX_IMAGES_PER_REQUEST,
 ) -> dict[str, Any]:
-    instructions, items = _responses_input(messages, max_images=max_images)
+    instructions, items = _responses_input(
+        messages,
+        max_images=max_images,
+        model=config.model,
+    )
     effective_reasoning = "medium" if not reasoning or reasoning == "default" else reasoning
     payload: dict[str, Any] = {
         "model": config.model,
@@ -522,7 +563,11 @@ def _stored_reasoning_items(message: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-def _assistant_message_from_responses(result: dict[str, Any]) -> dict[str, Any]:
+def _assistant_message_from_responses(
+    result: dict[str, Any],
+    *,
+    model: str | None = None,
+) -> dict[str, Any]:
     tool_calls = []
     reasoning_items = []
     for item in result.get("output") or []:
@@ -546,6 +591,8 @@ def _assistant_message_from_responses(result: dict[str, Any]) -> dict[str, Any]:
     message: dict[str, Any] = {"role": "assistant", "content": _responses_output_text(result)}
     if reasoning_items:
         message["reasoning_items"] = reasoning_items
+        if model:
+            message["model"] = model
     if tool_calls:
         message["tool_calls"] = tool_calls
     return message
@@ -881,6 +928,7 @@ def _finalize_submission(
         ],
         "model": config.model,
         "tool_rounds": tool_rounds,
+        "tool_names": [*tool_names_from_messages(messages), SUBMIT_ANSWER],
         "messages": stored + [message],
         "followups": followups,
     }
@@ -992,7 +1040,7 @@ def chat_with_tools(
                     (result.get("incomplete_details") or {}).get("reason")
                     or result.get("status")
                 )
-                message = _assistant_message_from_responses(result)
+                message = _assistant_message_from_responses(result, model=config.model)
             else:
                 payload = _chat_completion_payload(
                     conversation,
@@ -1102,7 +1150,8 @@ def chat_with_tools(
                 with start_tool(name=name or "tool", arguments=args) as tool_span:
                     tool_started = time.perf_counter()
                     try:
-                        exec_result = execute_tool(name, args)
+                        with scoped_max_images(max_images):
+                            exec_result = execute_tool(name, args)
                     except Exception as exc:
                         tool_span.update(
                             level="ERROR",

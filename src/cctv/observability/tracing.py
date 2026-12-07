@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -107,7 +107,7 @@ def start_turn(
     session_id: str,
     user_input: str,
     metadata: dict[str, Any] | None = None,
-) -> Iterator[Observation]:
+) -> Generator[Observation]:
     """Root agent observation for one user message. ``turn_id`` is the Langfuse trace id."""
 
     def factory(client: Any) -> Any:
@@ -137,7 +137,7 @@ def start_generation(
     metadata: dict[str, Any] | None = None,
     include_images: bool = False,
     tags: list[str] | None = None,
-) -> Iterator[Observation]:
+) -> Generator[Observation]:
     """One Azure request. Image bytes are included only when requested."""
     parameters = _scalar_parameters(model_parameters)
 
@@ -163,7 +163,7 @@ def start_generation(
 
 
 @contextmanager
-def start_tool(*, name: str, arguments: Any) -> Iterator[Observation]:
+def start_tool(*, name: str, arguments: Any) -> Generator[Observation]:
     """One tool or lookup nested under the active chat agent."""
     observation_type = "retriever" if name in _LOOKUP_TOOLS else "tool"
 
@@ -263,7 +263,7 @@ def _data_url(value: str | None) -> str | None:
 
 
 @contextmanager
-def _observation(factory: Callable[[Any], Any]) -> Iterator[Observation]:
+def _observation(factory: Callable[[Any], Any]) -> Generator[Observation]:
     client = _get_client()
     if client is None:
         yield Observation(None)
@@ -302,7 +302,7 @@ def _attributes(
     session_id: str | None = None,
     trace_name: str | None = None,
     tags: list[str] | None = None,
-) -> Iterator[None]:
+) -> Generator[None]:
     context = None
     try:
         from langfuse import propagate_attributes

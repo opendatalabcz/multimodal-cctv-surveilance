@@ -65,6 +65,35 @@ def test_analyze_camera_metadata_persists_validated_result(tmp_path, monkeypatch
     assert saved[0].cameras[0].analysis == updated.analysis
 
 
+def test_analyze_camera_metadata_requests_1500_max_tokens(tmp_path, monkeypatch) -> None:
+    frame = tmp_path / "captured.jpg"
+    frame.write_bytes(b"jpeg-bytes")
+    monkeypatch.setattr("cctv.analysis.camera_metadata.data_root", lambda: tmp_path)
+    monkeypatch.setattr(
+        "cctv.analysis.camera_metadata.images_dir",
+        lambda: tmp_path / "camera_images",
+    )
+    config = AgentConfig(cameras=[_camera()])
+    with (
+        patch("cctv.analysis.camera_metadata.load_agent_config", return_value=config),
+        patch(
+            "cctv.analysis.camera_metadata.execute_get_image",
+            return_value={"image_path": str(frame), "tool_content": '{"success": true}'},
+        ),
+        patch(
+            "cctv.analysis.camera_metadata.analyze_images",
+            return_value={
+                "success": True,
+                "analysis": {"description": "A road.", "scene_tags": ["road"]},
+            },
+        ) as analyze_mock,
+        patch("cctv.analysis.camera_metadata.save_agent_config"),
+    ):
+        analyze_camera_metadata("road_cam", azure_config=_azure())
+
+    assert analyze_mock.call_args.kwargs["max_tokens"] == 1500
+
+
 def test_analysis_does_not_overwrite_changed_source() -> None:
     before = AgentConfig(cameras=[_camera("old")])
     after = AgentConfig(cameras=[_camera("new")])

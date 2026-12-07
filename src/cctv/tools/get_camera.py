@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from cctv.config.agent_yaml import load_agent_config
@@ -16,6 +19,16 @@ from cctv.config.models import (
 from cctv.tools.get_image import execute_get_image
 
 _FETCH_WORKERS = 4
+_ACTIVE_MAX_IMAGES: ContextVar[int | None] = ContextVar("_ACTIVE_MAX_IMAGES", default=None)
+
+
+@contextmanager
+def scoped_max_images(max_images: int) -> Generator[None]:
+    token = _ACTIVE_MAX_IMAGES.set(max_images)
+    try:
+        yield
+    finally:
+        _ACTIVE_MAX_IMAGES.reset(token)
 
 GET_CAMERA_IMAGE_TOOL: dict[str, Any] = {
     "type": "function",
@@ -162,6 +175,9 @@ def _nonnegative_int(value: Any, default: int) -> int:
 
 
 def _model_page_limit() -> int:
+    active = _ACTIVE_MAX_IMAGES.get()
+    if active is not None:
+        return active
     config = load_agent_config()
     option = model_by_id(config.models, config.model)
     if option is None:

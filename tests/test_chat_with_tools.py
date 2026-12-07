@@ -1783,3 +1783,94 @@ def test_responses_payload_preserves_image_detail_high() -> None:
     assert len(image_parts) == 2
     assert image_parts[0]["detail"] == "high"
     assert image_parts[1]["detail"] == "high"
+
+
+def test_post_json_retries_transient_429_and_succeeds() -> None:
+    calls = 0
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        nonlocal calls
+        calls += 1
+        response = MagicMock()
+        if calls == 1:
+            response.ok = False
+            response.status_code = 429
+            response.reason = "Too Many Requests"
+            response.text = "rate limit"
+            response.headers = {"Retry-After": "0.1"}
+            return response
+        response.ok = True
+        response.status_code = 200
+        response.json.return_value = {
+            "choices": [
+                {
+                    "finish_reason": "tool_calls",
+                    "message": {
+                        "role": "assistant",
+                        "content": None,
+                        "tool_calls": [
+                            {
+                                "id": "call_submit",
+                                "type": "function",
+                                "function": {
+                                    "name": "submit_answer",
+                                    "arguments": json_mod.dumps({"answer": "Recovered."}),
+                                },
+                            }
+                        ],
+                    },
+                }
+            ],
+            "usage": {},
+        }
+        return response
+
+    with (
+        patch("cctv.analysis.azure_vision.requests.post", side_effect=fake_post),
+        patch("cctv.analysis.azure_vision.time.sleep") as sleep_mock,
+    ):
+        result = chat_with_tools(
+            [{"role": "user", "content": "Hello"}],
+            config=_fake_config(),
+        )
+
+    assert result["success"] is True
+    assert result["tool_names"] == ["submit_answer"]
+    assert calls == 2
+    sleep_mock.assert_called_once()
+
+
+def test_reasoning_items_are_not_replayed_across_models() -> None:
+    from dataclasses import replace
+
+    from cctv.analysis.azure_vision import _chat_completion_payload
+
+    stored_history = [
+        {"role": "user", "content": "Check bridge"},
+        {
+            "role": "assistant",
+            "content": "Quiet.",
+            "model": "gpt-5.6-luna",
+            "reasoning_items": [{"type": "reasoning", "encrypted_content": "secret"}],
+        },
+        {"role": "user", "content": "Any change?"},
+    ]
+
+    same_model = _responses_payload(stored_history, replace(_fake_config(), model="gpt-5.6-luna"))
+    assert any(item.get("type") == "reasoning" for item in same_model["input"])
+
+    other_model = _responses_payload(stored_history, replace(_fake_config(), model="gpt-6-astra"))
+    assert not any(item.get("type") == "reasoning" for item in other_model["input"])
+
+    chat_payload = _chat_completion_payload(stored_history, replace(_fake_config(), model="gpt-4o"))
+    assistant_msgs = [m for m in chat_payload["messages"] if m.get("role") == "assistant"]
+    assert len(assistant_msgs) == 1
+    assert "reasoning_items" not in assistant_msgs[0]
+    assert "model" not in assistant_msgs[0]
+
+
+def test_scoped_max_images_overrides_model_page_limit() -> None:
+    from cctv.tools.get_camera import _model_page_limit, scoped_max_images
+
+    with scoped_max_images(25):
+        assert _model_page_limit() == 25
