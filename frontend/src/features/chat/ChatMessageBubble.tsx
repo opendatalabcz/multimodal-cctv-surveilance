@@ -15,8 +15,12 @@ interface ChatMessageBubbleProps {
   showAnnotations?: boolean
 }
 
-const MARK = '#fff4cc'
+const MARK_PALETTE = ['#facc15', '#38bdf8', '#fb7185', '#4ade80', '#c084fc', '#fb923c']
 const HALO = '#111827'
+
+function annotationColor(index: number): string {
+  return MARK_PALETTE[index % MARK_PALETTE.length]
+}
 
 export function ChatMessageBubble({
   message,
@@ -231,6 +235,7 @@ function AnnotationOverlay({
           <Geometry
             key={`mark-${annotations[index].type}-${index}`}
             annotation={annotations[index]}
+            color={annotationColor(index)}
             active={activeAnnotation === index}
           />
         ))}
@@ -268,7 +273,15 @@ function HitTarget({
   )
 }
 
-function Geometry({ annotation, active }: { annotation: ImageAnnotation; active: boolean }) {
+function Geometry({
+  annotation,
+  color,
+  active,
+}: {
+  annotation: ImageAnnotation
+  color: string
+  active: boolean
+}) {
   if (annotation.type === 'box' && annotation.points.length === 2) {
     const [first, second] = annotation.points
     const x = Math.min(first[0], second[0])
@@ -278,7 +291,7 @@ function Geometry({ annotation, active }: { annotation: ImageAnnotation; active:
     return (
       <g pointerEvents="none">
         <rect x={x} y={y} width={width} height={height} {...haloStroke(active)} />
-        <rect x={x} y={y} width={width} height={height} {...markStroke(active)} />
+        <rect x={x} y={y} width={width} height={height} {...markStroke(active, color)} />
       </g>
     )
   }
@@ -287,7 +300,7 @@ function Geometry({ annotation, active }: { annotation: ImageAnnotation; active:
     return (
       <g pointerEvents="none">
         <polyline points={points} {...haloStroke(active)} />
-        <polyline points={points} {...markStroke(active)} />
+        <polyline points={points} {...markStroke(active, color)} />
       </g>
     )
   }
@@ -296,7 +309,7 @@ function Geometry({ annotation, active }: { annotation: ImageAnnotation; active:
     return (
       <g pointerEvents="none">
         <polygon points={points} {...haloStroke(active)} />
-        <polygon points={points} {...markStroke(active)} />
+        <polygon points={points} {...markStroke(active, color)} />
       </g>
     )
   }
@@ -305,7 +318,7 @@ function Geometry({ annotation, active }: { annotation: ImageAnnotation; active:
     return (
       <g pointerEvents="none">
         <circle cx={x} cy={y} r={8} {...haloStroke(active)} />
-        <circle cx={x} cy={y} r={6} {...markStroke(active)} />
+        <circle cx={x} y={y} r={6} {...markStroke(active, color)} />
       </g>
     )
   }
@@ -367,7 +380,7 @@ function AnnotationLegend({
               flexShrink: 0,
               borderRadius: '50%',
               bgcolor: HALO,
-              color: MARK,
+              color: annotationColor(index),
               fontSize: 12,
               fontWeight: 700,
             }}
@@ -428,10 +441,10 @@ function haloStroke(active: boolean) {
   }
 }
 
-function markStroke(active: boolean) {
+function markStroke(active: boolean, color: string) {
   return {
     fill: 'none',
-    stroke: MARK,
+    stroke: color,
     strokeWidth: active ? 3 : 1,
     pointerEvents: 'none' as const,
     vectorEffect: 'non-scaling-stroke' as const,

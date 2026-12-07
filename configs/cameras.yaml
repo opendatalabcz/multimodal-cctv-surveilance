@@ -92,15 +92,15 @@ locations:
   sector_id: japan
   enabled: true
 - id: desert
-  name: Desert
+  name: Okaukuejo
   sector_id: namibia
   enabled: true
 - id: small_pond
-  name: Small Pond
+  name: Namib Desert
   sector_id: namibia
   enabled: true
 - id: river
-  name: River
+  name: Safarihoek
   sector_id: namibia
   enabled: true
 - id: bb2cec49-29ea-4c94-b7d8-f9c2110e022f
@@ -428,7 +428,7 @@ cameras:
     analyzed_at: '2026-09-24T14:31:49.912702+02:00'
     preview_path: camera_images/previews/da490759-e272-4e76-893d-4388db48d909.jpg
 - id: tokachi_obihiro_live
-  name: Live
+  name: Tokachi-Obihiro Live
   source: https://www.youtube.com/watch?v=3nsYPW9PtDY
   sector_id: japan
   location_id: tokachi_obihiro
@@ -442,7 +442,7 @@ cameras:
     analyzed_at: '2026-09-24T13:26:41.488002+02:00'
     preview_path: camera_images/previews/tokachi_obihiro.jpg
 - id: tokyo_airport_live
-  name: Live
+  name: Tokyo Haneda Live
   source: https://www.youtube.com/watch?v=2PIdi3Xa7TY
   sector_id: japan
   location_id: tokyo_airport
@@ -456,7 +456,7 @@ cameras:
     analyzed_at: '2026-09-24T13:32:20.104574+02:00'
     preview_path: camera_images/previews/84870bee-00f4-49db-b568-f6cd31dfaca6.jpg
 - id: desert_live
-  name: Live
+  name: Okaukuejo Live
   source: https://www.youtube.com/watch?v=AeMUdOPFcXI
   sector_id: namibia
   location_id: desert
@@ -466,11 +466,13 @@ cameras:
       for observing elephants and other animals gathering.
     scene_tags:
     - panorama
+    - waterhole
+    - wildlife
     source_fingerprint: da03615e3f5323d7
     analyzed_at: '2026-09-24T13:28:19.432418+02:00'
     preview_path: camera_images/previews/0874562c-11af-4dc2-ab4a-01aa725167b5.jpg
 - id: small_pond_live
-  name: Live
+  name: Namib Desert Live
   source: https://www.youtube.com/watch?v=ydYDqZQpim8
   sector_id: namibia
   location_id: small_pond
@@ -480,11 +482,13 @@ cameras:
       useful for observing wildlife visits and changing conditions.
     scene_tags:
     - panorama
+    - waterhole
+    - wildlife
     source_fingerprint: 5c675ff2aa53d1e1
     analyzed_at: '2026-09-24T13:30:09.676091+02:00'
     preview_path: camera_images/previews/bf1ceeb0-55f7-4aa3-9c21-a919cd603887.jpg
 - id: river_live
-  name: Live
+  name: Safarihoek Live
   source: https://www.youtube.com/watch?v=qwvk5hbEJnY
   sector_id: namibia
   location_id: river
@@ -492,12 +496,14 @@ cameras:
   analysis:
     description: A fixed view across a wildlife watering hole, useful for observing
       elephants gathering and drinking at the water's edge.
-    scene_tags: []
+    scene_tags:
+    - waterhole
+    - wildlife
     source_fingerprint: 0f3eb7cdc18694cb
     analyzed_at: '2026-09-24T13:30:50.806872+02:00'
     preview_path: camera_images/previews/7e288bcc-d015-4eaf-a868-94c9d0106e2f.jpg
 - id: 28ff6c75-34c8-4cf2-a456-007a6e13b96e
-  name: ''
+  name: '101046'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/101046/image
   sector_id: prague
   location_id: bb2cec49-29ea-4c94-b7d8-f9c2110e022f
