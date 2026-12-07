@@ -12,7 +12,7 @@ make up            # full app in one Docker container at :8000 (make run is an a
 make api           # API only, for native development
 make ui            # Vite UI at :5173, for native development
 make test          # pytest, mocked HTTP, no live network
-make eval          # run 3-condition evals: tools-off (raw), tools-on (raw), preproc-on (denoise+CLAHE)
+make eval          # run 3-condition evals: tools-off (raw), tools-on (raw), preproc-on (tools+denoise+CLAHE)
 make eval-report   # rewrite grading.csv for the latest run under outputs/end_to_end_eval/, no model calls
 make eval-charts   # PNG charts and summary.csv in the latest run's charts/ folder, no model calls
 uv run cctv-eval --charts --all-runs   # pool every run into outputs/charts/

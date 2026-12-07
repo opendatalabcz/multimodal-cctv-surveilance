@@ -746,7 +746,7 @@ def test_cli_compares_three_isolated_conditions_for_make_eval(
             {"denoise": False, "clahe": False, "sharpen": False},
         ),
         (
-            {"internet": False, "weather": False, "annotations": False},
+            {"internet": True, "weather": True, "annotations": False},
             {"denoise": True, "clahe": True, "sharpen": False},
         ),
     ]
@@ -776,6 +776,11 @@ def test_cli_compares_preprocessing_only_and_resumes_preproc_run(
         main(["--compare-preprocessing", "--model", "gpt-4o", "--question", _question().id]) == 0
     )
     assert len(seen) == 2
+    assert {
+        json.loads((path / "run.json").read_text(encoding="utf-8"))["tool_condition"]
+        for path in tmp_path.iterdir()
+        if path.is_dir()
+    } == {"tools-on", "preproc-on"}
     preproc_dir = next(path for path in tmp_path.iterdir() if path.name.endswith("-preproc-on"))
 
     seen.clear()
@@ -790,8 +795,8 @@ def test_cli_compares_preprocessing_only_and_resumes_preproc_run(
         "sharpen": False,
     }
     assert seen[0]["config"].tools.model_dump() == {
-        "internet": False,
-        "weather": False,
+        "internet": True,
+        "weather": True,
         "annotations": False,
     }
 

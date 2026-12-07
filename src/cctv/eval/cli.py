@@ -56,9 +56,9 @@ def main(argv: list[str] | None = None) -> int:
         "--compare-conditions",
         action="store_true",
         help=(
-            "Run three fresh isolated evals: baseline (tools-off, raw frames), "
+            "Run three fresh evals: baseline (tools-off, raw frames), "
             "external tools enabled (tools-on, raw frames), and photometric preprocessing "
-            "enabled (preproc-on: bilateral denoise + CLAHE, tools off)."
+            "with tools enabled (preproc-on: bilateral denoise + CLAHE, tools on)."
         ),
     )
     parser.add_argument(
@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
         "--compare-preprocessing",
         action="store_true",
         help=(
-            "Run two fresh evals with external tools disabled: raw frames (tools-off), "
+            "Run two fresh evals with external tools enabled: raw frames (tools-on), "
             "then bilateral denoise + CLAHE enabled (preproc-on)."
         ),
     )
@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.compare_tools:
         return _run_condition_sweep(args, root, conditions=("tools-off", "tools-on"))
     if args.compare_preprocessing:
-        return _run_condition_sweep(args, root, conditions=("tools-off", "preproc-on"))
+        return _run_condition_sweep(args, root, conditions=("tools-on", "preproc-on"))
     try:
         run_path = open_eval_run(
             root,
@@ -223,7 +223,7 @@ def _condition_overrides(
         tools = config.tools.model_copy(update={"internet": True, "weather": True})
         preprocessing = RAW_PREPROCESSING_PRESET
     elif condition == "preproc-on":
-        tools = config.tools.model_copy(update={"internet": False, "weather": False})
+        tools = config.tools.model_copy(update={"internet": True, "weather": True})
         preprocessing = EVAL_PREPROCESSING_PRESET
     else:
         raise ValueError(f"Unsupported evaluation condition: {condition}")

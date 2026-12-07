@@ -38,15 +38,15 @@ When choosing the preset for the automated `preproc-on` benchmark condition acro
 
 ---
 
-## 3. Why a 3-Condition Single-Factor Ablation Was Chosen for `make eval` (Chapter 7)
+## 3. Why a 3-Condition Progression Was Chosen for `make eval` (Chapter 7)
 
-Rather than bundling `tools-on` and `preproc-on` into a single combined run (2 runs / 100 cases) or running a full $2\times2$ factorial grid (4 runs / 200 cases), `make eval` (`cctv-eval --compare-conditions`) executes **three isolated 50-case runs (150 cases total)**:
+Rather than bundling `tools-on` and `preproc-on` into only two runs (100 cases) or running a full $2\times2$ factorial grid (4 runs / 200 cases), `make eval` (`cctv-eval --compare-conditions`) executes **three 50-case runs (150 cases total)**:
 
 | Condition ID | External Tools (`internet`, `weather`) | Preprocessing (`denoise`, `clahe`, `sharpen`) | Analytical Purpose |
 | :--- | :--- | :--- | :--- |
-| `tools-off` | `false, false` | `false, false, false` (raw JPEG) | Control baseline (camera-only, unmodified frames) |
-| `tools-on` | `true, true` | `false, false, false` (raw JPEG) | Isolates external tool augmentation (`web_search`, `get_weather`) against baseline |
-| `preproc-on` | `false, false` | `true, true, false` (Denoise + CLAHE) | Isolates photometric enhancement on pure visual perception without external weather/web hints confounding answers |
+| `tools-off` | `false, false` | `false, false, false` (raw JPEG) | Camera-only control baseline (unmodified frames, no external tools) |
+| `tools-on` | `true, true` | `false, false, false` (raw JPEG) | Isolates external tool augmentation (`web_search`, `get_weather`) over `tools-off` |
+| `preproc-on` | `true, true` | `true, true, false` (Denoise + CLAHE) | Isolates photometric enhancement on top of the tool-enabled pipeline (`tools-on` vs. `preproc-on`) |
 
-- **Avoids confounding:** Bundling external tools and image preprocessing into one "enhanced" run would make it impossible to tell whether answer changes stem from Open-Meteo/web context or from pixel-level contrast enhancement. Keeping external tools disabled in `preproc-on` forces every model to rely strictly on visual evidence.
-- **Controls live evaluation cost and manual grading effort:** Compared with a $2\times2$ factorial matrix (200 turns), the 3-arm star ablation against the shared `tools-off` baseline saves 25% of API cost, wall-clock drift across live feeds, and manual 1–5 rubric grading workload while answering both independent research questions cleanly.
+- **Clean paired comparisons:** Comparing `tools-off` vs.\ `tools-on` measures the effect of external tools on raw frames, while comparing `tools-on` vs.\ `preproc-on` holds external tools constant (`true, true`) and isolates the incremental effect of `Denoise + CLAHE` in the full end-to-end configuration.
+- **Controls live evaluation cost and manual grading effort:** Compared with a $2\times2$ factorial matrix (200 turns), this 3-arm progression saves 25% of API cost, wall-clock drift across live feeds, and manual 1–5 rubric grading workload while answering both research questions cleanly.
