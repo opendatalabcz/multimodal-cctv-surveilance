@@ -510,8 +510,7 @@ def _preserved_agent_yaml() -> Iterator[None]:
     try:
         yield
     finally:
-        if original is None:
-            return
-        current = path.read_text(encoding="utf-8") if path.is_file() else None
-        if current != original:
-            path.write_text(original, encoding="utf-8")
+        if original is not None:
+            current = path.read_text(encoding="utf-8") if path.is_file() else None
+            if current != original:
+                path.write_text(original, encoding="utf-8")
