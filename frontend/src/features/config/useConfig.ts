@@ -517,6 +517,41 @@ export function useConfig(): UseConfigResult {
     [config, savedConfig],
   )
 
+  const setToolEnabled = useCallback(
+    async (key: keyof AppConfig['tools'], value: boolean) => {
+      if (!config) {
+        return
+      }
+      const previous = config
+      const nextLocal: AppConfig = {
+        ...config,
+        tools: { ...config.tools, [key]: value },
+      }
+      setConfig(nextLocal)
+      if (!savedConfig) {
+        return
+      }
+      const payload: AppConfig = {
+        ...savedConfig,
+        tools: { ...savedConfig.tools, [key]: value },
+      }
+      setError(null)
+      try {
+        const saved = await putConfig(payload)
+        setSavedConfig(saved)
+        setConfig((current) =>
+          current ? { ...current, tools: saved.tools } : saved,
+        )
+      } catch (err) {
+        setConfig(previous)
+        const message = err instanceof Error ? err.message : 'Failed to save config'
+        setError(message)
+        throw err instanceof Error ? err : new Error(message)
+      }
+    },
+    [config, savedConfig],
+  )
+
   return {
     config,
     isLoading,
@@ -541,6 +576,7 @@ export function useConfig(): UseConfigResult {
     setSectorEnabled,
     setLocationEnabled,
     setCameraEnabled,
+    setToolEnabled,
     setModel,
     setReasoning,
     setVerbosity,

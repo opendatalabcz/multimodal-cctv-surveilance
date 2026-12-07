@@ -24,7 +24,7 @@ from cctv.config.agent_yaml import (
 )
 from cctv.config.models import CameraConfig
 from cctv.observability.tracing import flush_traces
-from cctv.utils.paths import data_root
+from cctv.utils.paths import data_root, project_root
 
 store = ConversationStore()
 
@@ -99,7 +99,7 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail="Image not found")
         return FileResponse(Path(target), media_type="image/jpeg")
 
-    frontend_dist = Path("frontend/dist")
+    frontend_dist = project_root() / "frontend" / "dist"
     if frontend_dist.is_dir():
         app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
 

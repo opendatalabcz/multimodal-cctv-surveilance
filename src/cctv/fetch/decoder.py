@@ -9,14 +9,15 @@ from typing import Any
 from PIL import Image
 
 from cctv.fetch.http import get_url
+from cctv.utils.paths import images_dir
 
 
 class CameraImageFetcher:
     """Download one still from a Prague municipal CCTV camera."""
 
-    def __init__(self, output_dir: str = "camera_images", timeout: int = 30, verbose: bool = True):
+    def __init__(self, output_dir: str | None = None, timeout: int = 30, verbose: bool = True):
         self.base_url = "https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras"
-        self.output_dir = output_dir
+        self.output_dir = str(images_dir()) if output_dir is None else output_dir
         self.timeout = timeout
         self.verbose = verbose
         self.headers = {

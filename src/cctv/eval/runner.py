@@ -7,10 +7,11 @@ import time
 import uuid
 from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from threading import Semaphore
 from typing import Any
 
 from cctv.api.chat import run_chat_turn
@@ -36,6 +37,7 @@ from cctv.utils.paths import data_root, project_root
 # still applies to every model that allows that level.
 EVAL_FOCUS_MODEL_ID = "gpt-6.1-terra"
 REASONING_SLICE = ("low", "high")
+_PER_MODEL_CONCURRENCY = 2
 
 
 @dataclass(frozen=True)
@@ -304,6 +306,7 @@ def run_eval(
             print(f"{_case_label(case)} skipped", flush=True)
             continue
         pending.append((case, destination))
+    model_gates: dict[str, Semaphore] = {}
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [
             pool.submit(
@@ -314,6 +317,7 @@ def run_eval(
                 force=force,
                 screenshot=screenshot,
                 ui_url=ui_url,
+                model_gate=model_gates.setdefault(case.model_id, Semaphore(_PER_MODEL_CONCURRENCY)),
             )
             for case, destination in pending
         ]
@@ -333,6 +337,7 @@ def _run_case(
     force: bool,
     screenshot: bool,
     ui_url: str,
+    model_gate: Semaphore | None = None,
 ) -> bool:
     if force and destination.exists():
         shutil.rmtree(destination)
@@ -352,7 +357,8 @@ def _run_case(
         }
         if case.verbosity is not None:
             kwargs["verbosity"] = case.verbosity
-        _, result = run_chat_turn(conversation, case.question, **kwargs)
+        with model_gate if model_gate is not None else nullcontext():
+            _, result = run_chat_turn(conversation, case.question, **kwargs)
     except Exception as exc:
         result = {"success": False, "error": str(exc)}
     duration_ms = int((time.perf_counter() - started) * 1000)

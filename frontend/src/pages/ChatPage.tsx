@@ -48,6 +48,7 @@ export function ChatPage() {
     setSectorEnabled,
     setLocationEnabled,
     setCameraEnabled,
+    setToolEnabled,
     setModel,
     setReasoning,
     setVerbosity,
@@ -119,21 +120,14 @@ export function ChatPage() {
 
   const handleToggleTool = useCallback(
     async (key: keyof AppConfig['tools'], value: boolean) => {
-      if (!config) {
-        return
-      }
-      const next: AppConfig = {
-        ...config,
-        tools: { ...config.tools, [key]: value },
-      }
       try {
-        await saveConfig(next)
+        await setToolEnabled(key, value)
         await refreshConversation()
       } catch {
         await loadConfig()
       }
     },
-    [config, saveConfig, loadConfig, refreshConversation],
+    [setToolEnabled, loadConfig, refreshConversation],
   )
 
   const handleToggleSectorEnabled = useCallback(
