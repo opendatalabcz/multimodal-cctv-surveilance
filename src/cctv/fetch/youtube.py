@@ -21,7 +21,7 @@ _YOUTUBE_ID_RE = re.compile(
     re.I,
 )
 _DEFAULT_TIMEOUT_S = 45
-_PREFERRED_MAX_HEIGHT = 720
+_PREFERRED_MAX_HEIGHT = 1080
 
 
 def _failure(error: str, *, source_type: str = "youtube") -> dict[str, Any]:

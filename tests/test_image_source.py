@@ -218,7 +218,7 @@ def test_get_image_youtube_live(
 @patch("cctv.fetch.youtube.requests.get")
 @patch("cctv.fetch.youtube.subprocess.run")
 @patch("cctv.fetch.youtube.yt_dlp.YoutubeDL")
-def test_get_image_youtube_picks_720p_video_only(
+def test_get_image_youtube_picks_1080p_video_only(
     mock_ytdl_cls: MagicMock,
     mock_subprocess_run: MagicMock,
     mock_requests_get: MagicMock,
@@ -236,6 +236,12 @@ def test_get_image_youtube_picks_720p_video_only(
                 "vcodec": "none",
                 "acodec": "mp4a.40.2",
                 "height": None,
+            },
+            {
+                "url": "https://stream.example/2160.m3u8",
+                "vcodec": "avc1",
+                "acodec": "none",
+                "height": 2160,
             },
             {
                 "url": "https://stream.example/1080.m3u8",
@@ -281,7 +287,7 @@ def test_get_image_youtube_picks_720p_video_only(
 
     assert result["success"] is True
     fetched_urls = [call.args[0] for call in mock_requests_get.call_args_list]
-    assert fetched_urls[0] == "https://stream.example/720.m3u8"
+    assert fetched_urls[0] == "https://stream.example/1080.m3u8"
     assert fetched_urls[1] == "https://stream.example/edge.ts"
     ffmpeg_cmd = mock_subprocess_run.call_args[0][0]
     assert ffmpeg_cmd[ffmpeg_cmd.index("-i") + 1].endswith(".ts")
