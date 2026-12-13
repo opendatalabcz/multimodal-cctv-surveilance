@@ -206,19 +206,19 @@ def test_env_deployment_is_appended_when_missing_from_catalog(tmp_path, monkeypa
 
 
 def test_save_stores_non_default_settings_per_model(tmp_path, monkeypatch) -> None:
-    monkeypatch.setenv("AZURE_OPENAI_MODEL", "gpt-5.6-luna")
+    monkeypatch.setenv("AZURE_OPENAI_MODEL", "gpt-6.1-terra")
     base_path = tmp_path / "agent.yaml"
     monkeypatch.setattr("cctv.config.agent_yaml.agent_config_path", lambda: base_path)
     save_agent_config(AgentConfig(cameras=[_cam("bridge", "Bridge")]), base_path)
 
     save_agent_config(AgentConfig(cameras=[_cam("bridge", "Bridge")], reasoning="high"))
     text = base_path.read_text(encoding="utf-8")
-    assert "gpt-5.6-luna: high" in text
+    assert "gpt-6.1-terra: high" in text
     assert "\nverbosity:" not in text
     loaded = load_agent_config()
-    assert loaded.reasoning["gpt-5.6-luna"] == "high"
+    assert loaded.reasoning["gpt-6.1-terra"] == "high"
     assert loaded.reasoning["gpt-6-astra"] == "medium"
-    assert loaded.verbosity["gpt-5.6-luna"] == "medium"
+    assert loaded.verbosity["gpt-6.1-terra"] == "medium"
 
     save_agent_config(
         AgentConfig(
@@ -258,7 +258,7 @@ def test_save_stores_non_default_settings_per_model(tmp_path, monkeypatch) -> No
 
 
 def test_disabled_model_stays_in_the_catalog_and_is_not_selected(tmp_path, monkeypatch) -> None:
-    monkeypatch.setenv("AZURE_OPENAI_MODEL", "gpt-5.6-luna")
+    monkeypatch.setenv("AZURE_OPENAI_MODEL", "gpt-6.1-terra")
     base_path = tmp_path / "agent.yaml"
     monkeypatch.setattr("cctv.config.agent_yaml.agent_config_path", lambda: base_path)
     models = default_model_catalog()
@@ -267,7 +267,7 @@ def test_disabled_model_stays_in_the_catalog_and_is_not_selected(tmp_path, monke
         AgentConfig(
             cameras=[_cam("bridge", "Bridge")],
             models=models,
-            model="gpt-5.6-luna",
+            model="gpt-6.1-terra",
         )
     )
 
@@ -275,12 +275,12 @@ def test_disabled_model_stays_in_the_catalog_and_is_not_selected(tmp_path, monke
     assert "enabled: false" in text
     assert "enabled: true" not in text
     loaded = load_agent_config()
-    assert loaded.models[0].id == "gpt-5.6-luna"
+    assert loaded.models[0].id == "gpt-6.1-terra"
     assert loaded.models[0].enabled is False
-    assert loaded.model == "gpt-4o"
+    assert loaded.model == "gpt-5.6-luna"
 
     with pytest.raises(ValueError, match="disabled"):
-        config_with_server_catalog(AgentConfig(model="gpt-5.6-luna"))
+        config_with_server_catalog(AgentConfig(model="gpt-6.1-terra"))
 
 
 def test_luna_catalog_uses_responses_with_explicit_reasoning_default() -> None:

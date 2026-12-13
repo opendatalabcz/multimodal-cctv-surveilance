@@ -30,8 +30,10 @@ def _question():
 
 
 def _with_focus(config: AgentConfig | None = None) -> AgentConfig:
-    """Add the eval focus model. The code default catalog does not list it."""
+    """Ensure the eval focus model is present in the catalog."""
     config = config or AgentConfig()
+    if any(item.id == EVAL_FOCUS_MODEL_ID for item in config.models):
+        return config
     donor = next(item for item in config.models if item.id == "gpt-5.6-luna")
     focus = donor.model_copy(update={"id": EVAL_FOCUS_MODEL_ID, "label": "GPT-6.1 Terra"})
     return config.model_copy(update={"models": [*config.models, focus]})
@@ -76,14 +78,12 @@ def test_questions_match_the_application_evaluation() -> None:
 def test_matrix_skips_verbosity_folder_when_locked() -> None:
     questions = load_questions()
     cases = build_cases(AgentConfig(), questions)
-    enabled_models = [item for item in AgentConfig().models if item.enabled]
+    terra = [case for case in cases if case.model_id == "gpt-6.1-terra"]
     gpt4o = [case for case in cases if case.model_id == "gpt-4o"]
     luna = [case for case in cases if case.model_id == "gpt-5.6-luna"]
     astra = [case for case in cases if case.model_id == "gpt-6-astra"]
-    assert len(cases) == 15
-    assert [case.question_id for case in cases] == [
-        item.id for item in questions for _ in enabled_models
-    ]
+    assert len(cases) == 40
+    assert len(terra) == 25
     assert len(gpt4o) == 5
     assert len(astra) == 5
     assert len(luna) == 5
@@ -222,7 +222,7 @@ def test_screenshot_evaluation_runs_sequentially(tmp_path, monkeypatch) -> None:
 
 def test_verbosity_filter_skips_models_that_cannot_set_it() -> None:
     cases = build_cases(AgentConfig(), load_questions(), verbosity="low")
-    assert {case.model_id for case in cases} == {"gpt-5.6-luna", "gpt-6-astra"}
+    assert {case.model_id for case in cases} == {"gpt-6.1-terra", "gpt-5.6-luna", "gpt-6-astra"}
     assert {case.verbosity for case in cases} == {"low"}
     assert {case.reasoning for case in cases} == {None}
 
@@ -231,13 +231,14 @@ def test_matrix_skips_disabled_models() -> None:
     config = AgentConfig()
     config.models[0] = config.models[0].model_copy(update={"enabled": False})
     cases = build_cases(config, load_questions())
-    assert "gpt-5.6-luna" not in {case.model_id for case in cases}
-    assert len(cases) == 10
+    assert "gpt-6.1-terra" not in {case.model_id for case in cases}
+    assert len(cases) == 15
 
 
 def test_explicit_disabled_model_is_an_error() -> None:
     config = AgentConfig()
-    config.models[1] = config.models[1].model_copy(update={"enabled": False})
+    gpt4o_idx = next(i for i, item in enumerate(config.models) if item.id == "gpt-4o")
+    config.models[gpt4o_idx] = config.models[gpt4o_idx].model_copy(update={"enabled": False})
     with pytest.raises(ValueError, match="disabled"):
         build_cases(config, load_questions(), model="gpt-4o")
 

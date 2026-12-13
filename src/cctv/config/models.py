@@ -103,13 +103,29 @@ class ModelOption(BaseModel):
     )
 
 
-DEFAULT_MODEL_ID = "gpt-5.6-luna"
+DEFAULT_MODEL_ID = "gpt-6.1-terra"
 DEFAULT_REASONING = "default"
 DEFAULT_VERBOSITY = "medium"
 
 
 def default_model_catalog() -> list[ModelOption]:
     return [
+        ModelOption(
+            id="gpt-6.1-terra",
+            label="GPT-6.1 Terra",
+            provider="azure",
+            transport="responses",
+            reasoning=ModelReasoning(
+                choices=["none", "low", "medium", "high", "xhigh", "max"],
+                default="medium",
+                locked=False,
+            ),
+            verbosity=ModelReasoning(
+                choices=["low", "medium", "high"],
+                default="medium",
+                locked=False,
+            ),
+        ),
         ModelOption(
             id="gpt-5.6-luna",
             label="GPT-5.6 Luna",

@@ -65,7 +65,7 @@ def test_analyze_camera_metadata_persists_validated_result(tmp_path, monkeypatch
     assert saved[0].cameras[0].analysis == updated.analysis
 
 
-def test_analyze_camera_metadata_requests_1500_max_tokens(tmp_path, monkeypatch) -> None:
+def test_analyze_camera_metadata_requests_4000_max_tokens(tmp_path, monkeypatch) -> None:
     frame = tmp_path / "captured.jpg"
     frame.write_bytes(b"jpeg-bytes")
     monkeypatch.setattr("cctv.analysis.camera_metadata.data_root", lambda: tmp_path)
@@ -91,7 +91,7 @@ def test_analyze_camera_metadata_requests_1500_max_tokens(tmp_path, monkeypatch)
     ):
         analyze_camera_metadata("road_cam", azure_config=_azure())
 
-    assert analyze_mock.call_args.kwargs["max_tokens"] == 1500
+    assert analyze_mock.call_args.kwargs["max_tokens"] == 4000
 
 
 def test_analysis_does_not_overwrite_changed_source() -> None:

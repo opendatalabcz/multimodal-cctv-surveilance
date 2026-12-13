@@ -3,9 +3,9 @@ tools:
   weather: false
   annotations: true
 preprocessing:
-  denoise: true
-  clahe: true
-  sharpen: true
+  denoise: false
+  clahe: false
+  sharpen: false
 models:
 - id: gpt-5.6-luna
   label: GPT-5.6 Luna
