@@ -3,9 +3,9 @@ tools:
   weather: false
   annotations: true
 preprocessing:
-  denoise: false
-  clahe: false
-  sharpen: false
+  denoise: true
+  clahe: true
+  sharpen: true
 models:
 - id: gpt-5.6-luna
   label: GPT-5.6 Luna
@@ -131,7 +131,6 @@ models:
 - id: google/gemma-4-31b-it
   label: Gemma 4 31B (paid)
   provider: openrouter
-  enabled: true
   transport: chat_completions
   max_images_per_request: 32
   reasoning:
@@ -145,7 +144,6 @@ models:
 - id: qwen/qwen3.8-flash
   label: Qwen3.8 Flash
   provider: openrouter
-  enabled: true
   transport: chat_completions
   max_images_per_request: 32
   reasoning:
@@ -156,4 +154,6 @@ models:
     choices: []
     default: medium
     locked: true
-model: gpt-6.1-terra
+model: gpt-6.2-sol
+verbosity:
+  gpt-6.1-terra: high

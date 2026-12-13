@@ -24,7 +24,7 @@ ui:
 	npm run dev --prefix $(FRONTEND)
 
 up run:
-	docker compose up --build
+	APP_UID=$$(id -u) APP_GID=$$(id -g) docker compose up --build
 
 down stop:
 	docker compose down

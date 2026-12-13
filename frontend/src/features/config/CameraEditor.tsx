@@ -188,6 +188,13 @@ export function CameraEditor({
 
       {expanded && (
         <Box sx={{ pt: 1, px: 0.5 }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: 'block', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4 }}
+          >
+            Camera settings (manual)
+          </Typography>
           <TextField
             fullWidth
             label="Name"
@@ -195,6 +202,16 @@ export function CameraEditor({
             margin="dense"
             value={camera.name}
             onChange={(event) => onChange({ ...camera, name: event.target.value })}
+          />
+          <TextField
+            fullWidth
+            required
+            label="Source URL"
+            size="small"
+            margin="dense"
+            value={camera.source}
+            onChange={(event) => onChange({ ...camera, source: event.target.value })}
+            helperText="Direct image URL, Prague camera ID, or YouTube live URL"
           />
           <Box sx={{ display: 'flex', gap: 1 }}>
             <TextField
@@ -206,7 +223,7 @@ export function CameraEditor({
               onChange={(event) =>
                 onChange({ ...camera, lat: parseOptionalNumber(event.target.value) })
               }
-              helperText="Optional; inherits location GPS when empty"
+              helperText="Manual; inherits location GPS when empty"
             />
             <TextField
               fullWidth
@@ -219,69 +236,6 @@ export function CameraEditor({
               }
             />
           </Box>
-          <TextField
-            fullWidth
-            required
-            label="Source URL"
-            size="small"
-            margin="dense"
-            value={camera.source}
-            onChange={(event) => onChange({ ...camera, source: event.target.value })}
-            helperText="Direct image URL, Prague camera ID, or YouTube live URL"
-          />
-          <TextField
-            fullWidth
-            label="Camera view description"
-            size="small"
-            margin="dense"
-            value={camera.analysis?.description ?? ''}
-            onChange={(event) =>
-              updateAnalysis(event.target.value, camera.analysis?.scene_tags ?? [])
-            }
-            helperText={
-              analysisState?.status === 'failed'
-                ? analysisState.error
-                : 'Used to choose relevant cameras before fetching frames'
-            }
-            error={analysisState?.status === 'failed'}
-          />
-          <Autocomplete
-            multiple
-            size="small"
-            options={[...SCENE_TAGS]}
-            value={tags}
-            onChange={(_, value) =>
-              updateAnalysis(
-                camera.analysis?.description ?? 'Manually classified camera view',
-                value,
-              )
-            }
-            renderValue={(value, getItemProps) =>
-              value.map((option, index) => {
-                const { key, ...chipProps } = getItemProps({ index })
-                return <Chip key={key} size="small" label={option} {...chipProps} />
-              })
-            }
-            renderInput={(params) => (
-              <TextField {...params} label="Scene tags" margin="dense" />
-            )}
-          />
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={onAnalyze}
-            disabled={isAnalyzing || !camera.source.trim()}
-            startIcon={isAnalyzing ? <CircularProgress size={14} /> : undefined}
-            sx={{ mt: 0.5, mr: 1 }}
-          >
-            {analysisState?.status === 'failed'
-              ? 'Retry analysis'
-              : camera.analysis
-                ? 'Refresh analysis'
-                : isAnalyzing
-                  ? 'Analyzing…'
-                  : 'Analyze camera'}
-          </Button>
           <FormControl fullWidth size="small" margin="dense">
             <InputLabel id={`location-select-${camera.id}`}>Location</InputLabel>
             <Select
@@ -301,6 +255,94 @@ export function CameraEditor({
               ))}
             </Select>
           </FormControl>
+
+          <Box
+            sx={{
+              mt: 1.25,
+              p: 1,
+              border: 1,
+              borderColor: 'divider',
+              borderRadius: 1,
+              bgcolor: 'action.hover',
+            }}
+          >
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1,
+                mb: 0.5,
+              }}
+            >
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4 }}
+              >
+                Scene metadata
+              </Typography>
+              <Chip
+                size="small"
+                label="Auto-generated · Editable"
+                variant="outlined"
+                sx={{ height: 20, fontSize: '0.68rem' }}
+              />
+            </Box>
+            <TextField
+              fullWidth
+              label="Camera view description"
+              size="small"
+              margin="dense"
+              value={camera.analysis?.description ?? ''}
+              onChange={(event) =>
+                updateAnalysis(event.target.value, camera.analysis?.scene_tags ?? [])
+              }
+              helperText={
+                analysisState?.status === 'failed'
+                  ? analysisState.error
+                  : 'Filled on demand by Analyze camera; edit anytime to refine routing'
+              }
+              error={analysisState?.status === 'failed'}
+            />
+            <Autocomplete
+              multiple
+              size="small"
+              options={[...SCENE_TAGS]}
+              value={tags}
+              onChange={(_, value) =>
+                updateAnalysis(
+                  camera.analysis?.description ?? 'Manually classified camera view',
+                  value,
+                )
+              }
+              renderValue={(value, getItemProps) =>
+                value.map((option, index) => {
+                  const { key, ...chipProps } = getItemProps({ index })
+                  return <Chip key={key} size="small" label={option} {...chipProps} />
+                })
+              }
+              renderInput={(params) => (
+                <TextField {...params} label="Scene tags" margin="dense" />
+              )}
+            />
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={onAnalyze}
+              disabled={isAnalyzing || !camera.source.trim()}
+              startIcon={isAnalyzing ? <CircularProgress size={14} /> : undefined}
+              sx={{ mt: 0.5 }}
+            >
+              {analysisState?.status === 'failed'
+                ? 'Retry analysis'
+                : camera.analysis
+                  ? 'Refresh analysis'
+                  : isAnalyzing
+                    ? 'Analyzing…'
+                    : 'Analyze camera'}
+            </Button>
+          </Box>
           <Button size="small" color="error" onClick={onRemove} sx={{ mt: 0.5 }}>
             Remove camera
           </Button>

@@ -59,6 +59,11 @@ def create_app() -> FastAPI:
             save_agent_config(config_with_server_catalog(body))
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Cannot write config file ({exc.filename or 'configs/'}): permission denied",
+            ) from exc
         store.refresh_idle_welcomes()
         return ConfigResponse.model_validate(load_agent_config().model_dump())
 

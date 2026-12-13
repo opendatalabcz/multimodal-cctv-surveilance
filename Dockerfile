@@ -23,8 +23,11 @@ COPY src ./src
 COPY configs ./configs
 COPY camera_images/previews ./camera_images/previews
 COPY --from=frontend-build /frontend/dist ./frontend/dist
+ARG APP_UID=1000
+ARG APP_GID=1000
 RUN uv sync --frozen --no-dev \
-    && useradd --system --create-home app \
+    && groupadd --gid "${APP_GID}" app \
+    && useradd --system --create-home --uid "${APP_UID}" --gid "${APP_GID}" app \
     && mkdir -p /app/logs /app/camera_images \
     && chown -R app:app /app
 
