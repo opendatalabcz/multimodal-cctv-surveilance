@@ -530,7 +530,7 @@ def _strip_chart(
         + p9.coord_flip()
         + p9.scale_x_discrete(limits=ordered_cats)
         + p9.scale_y_continuous(limits=(0, global_max * 1.18))
-        + p9.labs(x="", y=ylabel, title=title, subtitle=subtitle, color="Run", caption=note)
+        + p9.labs(x="", y=ylabel, color="Run", caption=note)
         + _base_theme(p9, len(labels), legend=len(runs) > 1)
     )
     if not med_df.empty:
@@ -589,7 +589,11 @@ def _bar_chart(
     frame = pd.DataFrame(rows)
     ordered_cats = list(reversed(labels))
     frame["label"] = pd.Categorical(frame["label"], categories=ordered_cats, ordered=True)
-    frame["series"] = pd.Categorical(frame["series"], categories=series_names, ordered=True)
+    frame["series"] = pd.Categorical(
+        frame["series"],
+        categories=list(reversed(series_names)),
+        ordered=True,
+    )
     all_missing = all(math.isnan(value) for _, values, _ in series for value in values)
     dodge = p9.position_dodge(width=0.78)
     position = "stack" if stacked else dodge
@@ -616,7 +620,7 @@ def _bar_chart(
             breaks=series_names if len(series) > 1 else None,
             guide=None if len(series) == 1 else "legend",
         )
-        + p9.labs(x="", y=ylabel, title=title, subtitle=subtitle, fill="", caption=caption)
+        + p9.labs(x="", y=ylabel, fill="", caption=caption)
         + _base_theme(p9, len(labels), legend=len(series) > 1, paired=len(series) > 1 and not stacked)
     )
     if stacked:
