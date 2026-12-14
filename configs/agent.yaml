@@ -154,6 +154,6 @@ models:
     choices: []
     default: medium
     locked: true
-model: gpt-6.2-sol
+model: gpt-6.1-terra
 verbosity:
   gpt-6.1-terra: high
