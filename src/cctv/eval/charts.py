@@ -546,8 +546,16 @@ def _strip_chart(
         chart += p9.scale_color_manual(values={runs[0]: "#1e3a8a"}, guide=None)
     else:
         palette = ["#1e3a8a", "#d97706", "#0d9488", "#e11d48", "#7c3aed", "#0284c7"]
+
+        def _short_run_label(run_id: str) -> str:
+            if len(run_id) >= 15 and run_id[4] == "-" and run_id[7] == "-" and run_id[10] == "T":
+                return f"{run_id[:10]} {run_id[11:13]}:{run_id[13:15]}"
+            return run_id
+
         chart += p9.scale_color_manual(
-            values={run: palette[index % len(palette)] for index, run in enumerate(runs)}
+            values={run: palette[index % len(palette)] for index, run in enumerate(runs)},
+            breaks=runs,
+            labels=[_short_run_label(run) for run in runs],
         )
     return _save_plot(chart, path)
 
