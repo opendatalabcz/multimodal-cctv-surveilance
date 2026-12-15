@@ -185,8 +185,8 @@ def write_charts(
             out_dir / "tokens.png",
             labels,
             [
-                ("Input tokens", [_mean(by_group[key], "input_tokens") for key in keys], "#2563eb"),
-                ("Output tokens", [_mean(by_group[key], "output_tokens") for key in keys], "#f59e0b"),
+                ("Input tokens", [_mean(by_group[key], "input_tokens") for key in keys], "#1e3a8a"),
+                ("Output tokens", [_mean(by_group[key], "output_tokens") for key in keys], "#d97706"),
             ],
             ylabel="Mean tokens per turn",
             title="Token Consumption per Turn",
@@ -245,7 +245,7 @@ def write_charts(
             labels,
             [
                 ("Correctness", [_mean(by_group[key], "correctness_1_to_5") for key in keys], "#1e3a8a"),
-                ("Clarity", [_mean(by_group[key], "clarity_1_to_5") for key in keys], "#0d9488"),
+                ("Clarity", [_mean(by_group[key], "clarity_1_to_5") for key in keys], "#d97706"),
             ],
             ylabel="Mean score (1 to 5 rubric)",
             title="Answer Correctness and Clarity",
