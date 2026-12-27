@@ -14,6 +14,9 @@ from cctv.fetch.sources import SourceType, classify_source
 from cctv.fetch.youtube import extract_video_id, fetch_livestream_frame
 from cctv.utils.paths import images_dir
 
+MAX_IMAGE_BYTES = 15 * 1024 * 1024  # 15 MiB safety cap for user-configured HTTP image feeds
+
+
 def _failure(source: str, error: str, *, source_type: str) -> dict[str, Any]:
     return {
         "success": False,
@@ -67,6 +70,13 @@ def _fetch_http_image(url: str, output_dir: Path, fetcher: CameraImageFetcher) -
             return _failure(
                 url,
                 f"Unsupported content type: {content_type or 'unknown'}",
+                source_type=SourceType.HTTP_IMAGE.value,
+            )
+
+        if len(image_bytes) > MAX_IMAGE_BYTES:
+            return _failure(
+                url,
+                f"Image payload exceeds {MAX_IMAGE_BYTES // (1024 * 1024)} MiB safety limit",
                 source_type=SourceType.HTTP_IMAGE.value,
             )
 

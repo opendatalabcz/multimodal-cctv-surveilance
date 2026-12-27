@@ -1,10 +1,10 @@
 tools:
-  internet: false
-  weather: false
+  internet: true
+  weather: true
   annotations: true
 preprocessing:
-  denoise: false
-  clahe: false
+  denoise: true
+  clahe: true
   sharpen: false
 models:
 - id: gpt-5.6-luna
