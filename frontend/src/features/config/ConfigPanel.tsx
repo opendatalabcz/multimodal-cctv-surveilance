@@ -11,11 +11,17 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogTitle from '@mui/material/DialogTitle'
 import FormControlLabel from '@mui/material/FormControlLabel'
+import LinearProgress from '@mui/material/LinearProgress'
 import Switch from '@mui/material/Switch'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import type { AppConfig, Camera, Location, Sector } from '../../shared/models/config'
-import { UNASSIGNED_SECTOR_ID, locationsInSector, previewUrlForAnalysis } from '../../shared/models/config'
+import {
+  UNASSIGNED_SECTOR_ID,
+  isCameraEffectivelyEnabled,
+  locationsInSector,
+  previewUrlForAnalysis,
+} from '../../shared/models/config'
 import { SectorAccordion } from './SectorAccordion'
 import type { CameraAnalysisState } from './useConfig'
 
@@ -80,22 +86,49 @@ export function ConfigPanel({
   const [expandedLocations, setExpandedLocations] = useState<Record<string, boolean>>({})
   const [previewCamera, setPreviewCamera] = useState<Camera | null>(null)
   const [confirmAnalyzeAll, setConfirmAnalyzeAll] = useState(false)
+  const [dismissedSummaryKey, setDismissedSummaryKey] = useState<string | null>(null)
 
   const canSave =
     config !== null &&
     config.sectors.every((sector) => sector.name.trim()) &&
     config.locations.every((location) => location.name.trim()) &&
     config.cameras.every((camera) => camera.source.trim())
-  const isAnalyzing = Object.values(analysisStates).some(
-    (state) => state.status === 'queued' || state.status === 'analyzing',
+  const analysisEntries = Object.entries(analysisStates)
+  const analysisTotal = analysisEntries.length
+  const analysisCompleted = analysisEntries.filter(
+    ([, state]) => state.status === 'ready' || state.status === 'failed',
+  ).length
+  const failedAnalysisEntries = analysisEntries.filter(([, state]) => state.status === 'failed')
+  const analysisFailed = failedAnalysisEntries.length
+  const failedCameraDetails = failedAnalysisEntries.map(([id, state]) => {
+    const name = config?.cameras.find((camera) => camera.id === id)?.name || id
+    return { id, name, error: state.error }
+  })
+  const activeAnalysisEntry = analysisEntries.find(([, state]) => state.status === 'analyzing')
+  const activeAnalysisCameraName = activeAnalysisEntry
+    ? (config?.cameras.find((camera) => camera.id === activeAnalysisEntry[0])?.name ||
+      activeAnalysisEntry[0])
+    : null
+  const analysisProgress =
+    analysisTotal > 0 ? Math.round((analysisCompleted / analysisTotal) * 100) : 0
+  const isAnalyzing = analysisEntries.some(
+    ([, state]) => state.status === 'queued' || state.status === 'analyzing',
   )
+  const analysisSummaryKey = analysisEntries.map(([id, state]) => `${id}:${state.status}`).join('|')
+  const showAnalysisSummary =
+    !isAnalyzing && analysisTotal > 0 && dismissedSummaryKey !== analysisSummaryKey
   const analyzableCount =
-    config?.cameras.filter((camera) => camera.source.trim()).length ?? 0
+    config?.cameras.filter(
+      (camera) => camera.source.trim() && isCameraEffectivelyEnabled(config, camera),
+    ).length ?? 0
   const canAnalyzeMissing =
     config !== null &&
     !isSaving &&
     !isAnalyzing &&
-    config.cameras.some((camera) => !camera.analysis && camera.source.trim())
+    config.cameras.some(
+      (camera) =>
+        !camera.analysis && camera.source.trim() && isCameraEffectivelyEnabled(config, camera),
+    )
   const canAnalyzeAll = config !== null && !isSaving && !isAnalyzing && analyzableCount > 0
 
   const isSectorExpanded = (sectorId: string) => expandedSectors[sectorId] ?? true
@@ -189,7 +222,7 @@ export function ConfigPanel({
             <Button variant="outlined" fullWidth onClick={onAddSector} sx={{ mb: 1 }}>
               Add sector
             </Button>
-            <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
+            <Box sx={{ display: 'flex', gap: 1, mb: analysisTotal > 0 ? 1 : 2 }}>
               <Button
                 size="small"
                 variant="outlined"
@@ -209,6 +242,47 @@ export function ConfigPanel({
                 Re-analyze all
               </Button>
             </Box>
+
+            {isAnalyzing && analysisTotal > 0 && (
+              <Box sx={{ mb: 2 }}>
+                <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+                  Analyzing cameras ({analysisCompleted}/{analysisTotal})
+                  {activeAnalysisCameraName ? ` — ${activeAnalysisCameraName}` : ''}...
+                </Typography>
+                <LinearProgress
+                  variant="determinate"
+                  value={analysisProgress}
+                  sx={{ mt: 0.5, height: 6, borderRadius: 1 }}
+                />
+              </Box>
+            )}
+
+            {showAnalysisSummary && (
+              <Alert
+                severity={analysisFailed > 0 ? 'warning' : 'success'}
+                onClose={() => setDismissedSummaryKey(analysisSummaryKey)}
+                sx={{ mb: 2, py: 0.25 }}
+              >
+                {analysisFailed === 0 ? (
+                  `Analysis complete (${analysisCompleted}/${analysisTotal} ${analysisTotal === 1 ? 'camera' : 'cameras'} updated).`
+                ) : (
+                  <Box>
+                    <Typography variant="body2">
+                      Analysis finished: {analysisCompleted - analysisFailed}/{analysisTotal}{' '}
+                      succeeded, {analysisFailed} failed.
+                    </Typography>
+                    <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2 }}>
+                      {failedCameraDetails.map((item) => (
+                        <Typography key={item.id} component="li" variant="caption">
+                          <strong>{item.name}</strong>
+                          {item.error ? `: ${item.error}` : ''}
+                        </Typography>
+                      ))}
+                    </Box>
+                  </Box>
+                )}
+              </Alert>
+            )}
 
             <Accordion
               defaultExpanded={false}

@@ -3,7 +3,12 @@ from unittest.mock import patch
 import pytest
 from pydantic import ValidationError
 
-from cctv.analysis.camera_metadata import analyze_camera_metadata, source_fingerprint
+from cctv.analysis.camera_metadata import (
+    ANALYSIS_RESPONSE_FORMAT,
+    UNAVAILABLE_DESCRIPTION,
+    analyze_camera_metadata,
+    source_fingerprint,
+)
 from cctv.config.models import AgentConfig, CameraAnalysis, CameraConfig
 from cctv.utils.azure import AzureOpenAIConfig
 
@@ -92,6 +97,7 @@ def test_analyze_camera_metadata_requests_4000_max_tokens(tmp_path, monkeypatch)
         analyze_camera_metadata("road_cam", azure_config=_azure())
 
     assert analyze_mock.call_args.kwargs["max_tokens"] == 4000
+    assert analyze_mock.call_args.kwargs["response_format"] == ANALYSIS_RESPONSE_FORMAT
 
 
 def test_analysis_does_not_overwrite_changed_source() -> None:
@@ -145,9 +151,9 @@ def test_unavailable_refresh_preserves_existing_valid_analysis(tmp_path, monkeyp
             return_value={
                 "success": True,
                 "analysis": {
-                    "description": "Camera was unavailable at the time of analysis; scene could not be inspected.",
+                    "available": False,
+                    "description": "Offline placeholder.",
                     "scene_tags": [],
-                    "unavailable": True,
                 },
             },
         ),
@@ -157,5 +163,42 @@ def test_unavailable_refresh_preserves_existing_valid_analysis(tmp_path, monkeyp
 
     assert updated.analysis == previous
     save.assert_not_called()
+
+
+def test_unavailable_first_analysis_uses_standard_temporary_message(tmp_path, monkeypatch) -> None:
+    frame = tmp_path / "offline.jpg"
+    frame.write_bytes(b"offline-placeholder")
+    monkeypatch.setattr("cctv.analysis.camera_metadata.data_root", lambda: tmp_path)
+    monkeypatch.setattr(
+        "cctv.analysis.camera_metadata.images_dir",
+        lambda: tmp_path / "camera_images",
+    )
+    config = AgentConfig(cameras=[_camera()])
+    saved: list[AgentConfig] = []
+    with (
+        patch("cctv.analysis.camera_metadata.load_agent_config", return_value=config),
+        patch(
+            "cctv.analysis.camera_metadata.execute_get_image",
+            return_value={"image_path": str(frame), "tool_content": '{"success": true}'},
+        ),
+        patch(
+            "cctv.analysis.camera_metadata.analyze_images",
+            return_value={
+                "success": True,
+                "analysis": {
+                    "available": False,
+                    "description": "Some arbitrary offline wording.",
+                    "scene_tags": ["road"],
+                },
+            },
+        ),
+        patch("cctv.analysis.camera_metadata.save_agent_config", side_effect=saved.append),
+    ):
+        updated = analyze_camera_metadata("road_cam", azure_config=_azure())
+
+    assert updated.analysis is not None
+    assert updated.analysis.description == UNAVAILABLE_DESCRIPTION
+    assert updated.analysis.scene_tags == []
+    assert saved[0].cameras[0].analysis == updated.analysis
 
 

@@ -115,16 +115,16 @@ cameras:
   location_id: charles_bridge
   enabled: true
   analysis:
-    description: Panoramic view of a historic city riverfront, with a pedestrian bridge
-      and surrounding old-town architecture.
+    description: An elevated view looks along Prague’s Charles Bridge, a stone pedestrian
+      crossing over the Vltava River, toward the historic city and hilltop castle.
     scene_tags:
-    - panorama
     - bridge
     - pedestrian
     - waterfront
+    - panorama
     source_fingerprint: 0ff7423dff465a42
-    analyzed_at: '2026-09-22T15:24:13.584047+02:00'
-    preview_path: camera_images/previews/charles_bridge.jpg
+    analyzed_at: '2026-12-31T14:23:26.353068Z'
+    preview_path: camera_images/previews/charles_bridge_101200.jpg
 - id: charles_bridge_101201
   name: '101201'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/101201/image
@@ -132,15 +132,15 @@ cameras:
   location_id: charles_bridge
   enabled: true
   analysis:
-    description: Elevated panorama overlooks a historic waterfront, bridge, rooftops,
-      skyline, and steady pedestrian traffic across the bridge.
+    description: An elevated view overlooks Prague’s Charles Bridge, a stone pedestrian
+      bridge over the Vltava River, and the historic city skyline.
     scene_tags:
-    - panorama
     - bridge
-    - waterfront
     - pedestrian
+    - waterfront
+    - panorama
     source_fingerprint: 9a3ff80acd9661b3
-    analyzed_at: '2026-09-22T15:24:18.170510+02:00'
+    analyzed_at: '2026-12-31T14:23:30.666705Z'
     preview_path: camera_images/previews/charles_bridge_101201.jpg
 - id: holesovicky_500066
   name: '500066'
@@ -149,13 +149,14 @@ cameras:
   location_id: holesovicky
   enabled: true
   analysis:
-    description: Elevated view of a multilane divided highway interchange carrying
-      steady traffic through an urban area.
+    description: An elevated, divided multilane roadway curves through an urban interchange
+      with branching ramps and an underpass.
     scene_tags:
+    - road
     - highway
-    - intersection
+    - bridge
     source_fingerprint: 3e2680e55f350c2a
-    analyzed_at: '2026-09-22T15:24:21.216160+02:00'
+    analyzed_at: '2026-12-31T14:23:35.205658Z'
     preview_path: camera_images/previews/holesovicky_500066.jpg
 - id: holesovicky_500067
   name: '500067'
@@ -164,13 +165,12 @@ cameras:
   location_id: holesovicky
   enabled: true
   analysis:
-    description: Elevated view of a divided urban roadway with heavy vehicle traffic,
-      merging lanes, and congestion in both directions.
+    description: An elevated view looks along a curving, divided multilane road with
+      a marked bus lane and buildings on the hillside beyond.
     scene_tags:
     - road
-    - highway
     source_fingerprint: 3ba4a6c3b687c77c
-    analyzed_at: '2026-09-22T15:24:25.847291+02:00'
+    analyzed_at: '2026-12-31T14:23:39.147233Z'
     preview_path: camera_images/previews/holesovicky_500067.jpg
 - id: budejovicka_500002
   name: '500002'
@@ -179,13 +179,13 @@ cameras:
   location_id: budejovicka
   enabled: true
   analysis:
-    description: Elevated view of a divided urban road and signalized intersection,
-      useful for monitoring vehicle traffic, turns, and crosswalks.
+    description: An elevated view looks along a divided multilane urban highway with
+      a central barrier, guardrails, and buildings alongside.
     scene_tags:
     - road
-    - intersection
+    - highway
     source_fingerprint: 39010e84edf27578
-    analyzed_at: '2026-09-22T15:24:28.478859+02:00'
+    analyzed_at: '2026-12-31T14:23:43.381584Z'
     preview_path: camera_images/previews/budejovicka_500002.jpg
 - id: nuselak_404032
   name: '404032'
@@ -194,18 +194,20 @@ cameras:
   location_id: nuselak
   enabled: true
   analysis:
-    description: No camera view is available; the image only shows a camera-unavailable
-      notice.
-    scene_tags: []
+    description: An elevated view overlooks a divided multilane city road with a fenced
+      median, curbside parking, and multistory buildings.
+    scene_tags:
+    - road
+    - parking
     source_fingerprint: 1985e06c2298b659
-    analyzed_at: '2026-09-22T15:24:34.247464+02:00'
+    analyzed_at: '2026-12-31T14:23:47.457469Z'
     preview_path: camera_images/previews/nuselak_404032.jpg
 - id: nuselak_404033
   name: '404033'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/404033/image
   sector_id: prague
   location_id: nuselak
-  enabled: true
+  enabled: false
   analysis:
     description: Elevated view of a multi-lane bridge carrying dense vehicle traffic
       through a wooded urban area.
@@ -222,13 +224,14 @@ cameras:
   location_id: barandak
   enabled: true
   analysis:
-    description: Elevated view of a busy multilane highway interchange with merging
-      traffic, ramps, and surrounding urban buildings.
+    description: An elevated view shows a divided multilane highway bridge over a
+      river, with an exit ramp branching off to the right.
     scene_tags:
     - highway
-    - intersection
+    - bridge
+    - waterfront
     source_fingerprint: a86968115a15bbef
-    analyzed_at: '2026-09-22T15:24:37.291963+02:00'
+    analyzed_at: '2026-12-31T14:23:52.280336Z'
     preview_path: camera_images/previews/barandak_500473.jpg
 - id: barandak_500475
   name: '500475'
@@ -237,13 +240,12 @@ cameras:
   location_id: barandak
   enabled: true
   analysis:
-    description: Elevated view of a divided multi-lane highway with steady vehicle
-      traffic and parallel ramps through an urban landscape.
+    description: An elevated view looks along a curving multilane road with a narrow
+      median, a roadside wall on the left, and buildings in the distance.
     scene_tags:
-    - highway
     - road
     source_fingerprint: 96fa2bd3f20480cd
-    analyzed_at: '2026-09-22T15:24:40.425443+02:00'
+    analyzed_at: '2026-12-31T14:23:56.433511Z'
     preview_path: camera_images/previews/barandak_500475.jpg
 - id: hybernska_101048
   name: '101048'
@@ -252,14 +254,14 @@ cameras:
   location_id: hybernska
   enabled: true
   analysis:
-    description: Elevated view of a narrow urban road with parked and moving vehicles,
-      sidewalks, pedestrians, and ongoing streetside construction.
+    description: An elevated view along a city street lined with multistory buildings
+      and sidewalks, with a marked crosswalk in the foreground.
     scene_tags:
     - road
     - pedestrian
     source_fingerprint: c98faa2b290cc103
-    analyzed_at: '2026-09-22T15:24:49.260653+02:00'
-    preview_path: camera_images/previews/hybernska.jpg
+    analyzed_at: '2026-12-31T14:24:00.320696Z'
+    preview_path: camera_images/previews/hybernska_101048.jpg
 - id: belocerekevska_410034
   name: '410034'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/410034/image
@@ -267,15 +269,15 @@ cameras:
   location_id: belocerekevska
   enabled: true
   analysis:
-    description: Urban street beside a bus parking and loading area, useful for observing
-      vehicle traffic, buses, parking, and pedestrians.
+    description: An elevated view overlooks a city street with marked parking bays
+      and a broad pedestrian forecourt outside a large building.
     scene_tags:
     - road
     - parking
     - pedestrian
     source_fingerprint: 4e7e3e95dde432a4
-    analyzed_at: '2026-09-24T12:49:58.639110+02:00'
-    preview_path: camera_images/previews/belocerekevska_510034.jpg
+    analyzed_at: '2026-12-31T14:24:04.895654Z'
+    preview_path: camera_images/previews/belocerekevska_410034.jpg
 - id: jecna_202020
   name: '202020'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/202020/image
@@ -283,15 +285,15 @@ cameras:
   location_id: jecna
   enabled: true
   analysis:
-    description: Wide urban boulevard and intersection with multiple vehicle lanes,
-      crosswalks, sidewalks, and surrounding city buildings.
+    description: A multilane city street meets a signalized intersection with zebra
+      crossings, sidewalks, and multistory buildings on both sides.
     scene_tags:
     - road
     - intersection
     - pedestrian
     source_fingerprint: bb864f9474607255
-    analyzed_at: '2026-09-22T15:24:52.447894+02:00'
-    preview_path: camera_images/previews/jecna.jpg
+    analyzed_at: '2026-12-31T14:24:08.751857Z'
+    preview_path: camera_images/previews/jecna_202020.jpg
 - id: marianske_namesti_101164
   name: '101164'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/101164/image
@@ -299,15 +301,15 @@ cameras:
   location_id: marianske_namesti
   enabled: true
   analysis:
-    description: Elevated view of a cobbled public square with pedestrian activity,
-      surrounding historic buildings, and a small adjacent street.
+    description: An elevated view overlooks a cobblestone public square bordered by
+      city streets and a stone building with a broad staircase and arched entrance.
     scene_tags:
     - public-square
     - pedestrian
     - road
     source_fingerprint: 7eaaaf4bb0c15b12
-    analyzed_at: '2026-09-22T15:24:56.893541+02:00'
-    preview_path: camera_images/previews/marianske_namesti.jpg
+    analyzed_at: '2026-12-31T14:24:13.652195Z'
+    preview_path: camera_images/previews/marianske_namesti_101164.jpg
 - id: argentinska_107009
   name: '107009'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/107009/image
@@ -315,16 +317,17 @@ cameras:
   location_id: argentinska
   enabled: true
   analysis:
-    description: Elevated view of a signalized urban intersection with multilane roads,
-      crosswalks, bus and bicycle lanes, and adjacent parking.
+    description: An elevated view overlooks a multilane city intersection with tram
+      tracks, marked crosswalks, and a red building beside a parking lot.
     scene_tags:
     - road
     - intersection
-    - parking
+    - rail
     - pedestrian
+    - parking
     source_fingerprint: 054bde762fc03778
-    analyzed_at: '2026-09-24T13:21:13.888590+02:00'
-    preview_path: camera_images/previews/54d661db-1030-4c3d-b5f6-a53602171832.jpg
+    analyzed_at: '2026-12-31T14:24:17.762334Z'
+    preview_path: camera_images/previews/argentinska_107009.jpg
 - id: argentinska_107033
   name: '107033'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/107033/image
@@ -332,14 +335,14 @@ cameras:
   location_id: argentinska
   enabled: true
   analysis:
-    description: Elevated view of a multilane urban roadway beneath an overpass, useful
-      for monitoring vehicle traffic and lane flow.
+    description: A concrete overpass crosses a divided multilane urban road with a
+      grassy median and marked turn lanes.
     scene_tags:
     - road
-    - highway
+    - bridge
     source_fingerprint: b16ccecbea008c3c
-    analyzed_at: '2026-09-24T13:21:16.802024+02:00'
-    preview_path: camera_images/previews/715186f5-cc57-458f-9f4b-fa6b7bbc80fe.jpg
+    analyzed_at: '2026-12-31T14:24:21.766954Z'
+    preview_path: camera_images/previews/argentinska_107033.jpg
 - id: argentinska_500065
   name: '500065'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/500065/image
@@ -347,13 +350,14 @@ cameras:
   location_id: argentinska
   enabled: true
   analysis:
-    description: View of a multilane urban road with traffic, lane markings, sidewalks,
-      and surrounding commercial buildings, useful for monitoring vehicle flow.
+    description: An elevated view overlooks a fire station with a row of garage bays,
+      an access road, and patterned sidewalks.
     scene_tags:
     - road
+    - pedestrian
     source_fingerprint: 9f5a6bcef281bf75
-    analyzed_at: '2026-09-24T13:21:09.888882+02:00'
-    preview_path: camera_images/previews/0b321ee7-8391-4296-a7a6-8efde3a11527.jpg
+    analyzed_at: '2026-12-31T14:24:26.364908Z'
+    preview_path: camera_images/previews/argentinska_500065.jpg
 - id: strahovsky_tunel_500232
   name: '500232'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/500232/image
@@ -361,14 +365,14 @@ cameras:
   location_id: strahovsky_tunel
   enabled: true
   analysis:
-    description: Elevated view of a multi-lane urban tunnel roadway, useful for monitoring
-      vehicle traffic and road conditions.
+    description: The camera overlooks a curving road tunnel with marked lanes, paneled
+      walls, and a concrete barrier along one side.
     scene_tags:
     - road
-    - highway
+    - tunnel
     source_fingerprint: 0d272de2d411db92
-    analyzed_at: '2026-09-24T14:29:11.842956+02:00'
-    preview_path: camera_images/previews/0349bfae-3191-4b4d-815f-ff1fac876e6e.jpg
+    analyzed_at: '2026-12-31T14:24:30.538240Z'
+    preview_path: camera_images/previews/strahovsky_tunel_500232.jpg
 - id: strahovsky_tunel_500263
   name: '500263'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/500263/image
@@ -376,13 +380,14 @@ cameras:
   location_id: strahovsky_tunel
   enabled: true
   analysis:
-    description: A fixed view down a covered urban roadway with lane markings, barriers,
-      and a sidewalk, useful for monitoring passing vehicles.
+    description: An elevated view looks along a road tunnel with paneled walls and
+      marked vehicle lanes.
     scene_tags:
     - road
+    - tunnel
     source_fingerprint: 8149af140aadfe77
-    analyzed_at: '2026-09-24T14:29:09.205864+02:00'
-    preview_path: camera_images/previews/5369555a-5b55-427e-b3e4-2ae17fdb161f.jpg
+    analyzed_at: '2026-12-31T14:24:34.706844Z'
+    preview_path: camera_images/previews/strahovsky_tunel_500263.jpg
 - id: tunel_mrazovka_500336
   name: '500336'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/500336/image
@@ -390,14 +395,14 @@ cameras:
   location_id: tunel_mrazovka
   enabled: true
   analysis:
-    description: A multi-lane road curves through a lit tunnel, useful for observing
-      vehicle traffic and lane conditions.
+    description: A two-lane roadway curves to the right inside a tunnel, with paneled
+      walls and a striped shoulder on the right.
     scene_tags:
     - road
-    - highway
+    - tunnel
     source_fingerprint: faae7bf4182660e6
-    analyzed_at: '2026-09-24T14:29:16.637827+02:00'
-    preview_path: camera_images/previews/f9a1e0cd-e65e-4db7-9a22-e15cc0348caa.jpg
+    analyzed_at: '2026-12-31T14:24:39.129566Z'
+    preview_path: camera_images/previews/tunel_mrazovka_500336.jpg
 - id: tunel_mrazovka_500372
   name: '500372'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/500372/image
@@ -405,12 +410,14 @@ cameras:
   location_id: tunel_mrazovka
   enabled: true
   analysis:
-    description: Fixed view of a multi-lane roadway carrying vehicles through a tunnel.
+    description: A two-lane road curves through a tunnel with paneled walls and a
+      narrow raised walkway on the left.
     scene_tags:
     - road
+    - tunnel
     source_fingerprint: d273cdf0f3afe48a
-    analyzed_at: '2026-09-24T14:29:13.954407+02:00'
-    preview_path: camera_images/previews/f3481899-ce23-4726-a74b-22df99d735c8.jpg
+    analyzed_at: '2026-12-31T14:24:43.901637Z'
+    preview_path: camera_images/previews/tunel_mrazovka_500372.jpg
 - id: namesti_kinskych_500508
   name: '500508'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/500508/image
@@ -418,15 +425,16 @@ cameras:
   location_id: namesti_kinskych
   enabled: true
   analysis:
-    description: Elevated view of an urban road intersection with crosswalks, parked
-      cars, overhead transit wires, and sidewalks for observing traffic and pedestrians.
+    description: An elevated view of a city intersection with embedded tram tracks,
+      marked crosswalks, and ornate multistory buildings.
     scene_tags:
     - road
     - intersection
-    - parking
+    - rail
+    - pedestrian
     source_fingerprint: 6bbf0070a1d827d7
-    analyzed_at: '2026-09-24T14:31:49.912702+02:00'
-    preview_path: camera_images/previews/da490759-e272-4e76-893d-4388db48d909.jpg
+    analyzed_at: '2026-12-31T14:24:48.832873Z'
+    preview_path: camera_images/previews/namesti_kinskych_500508.jpg
 - id: tokachi_obihiro_live
   name: Tokachi-Obihiro Live
   source: https://www.youtube.com/watch?v=3nsYPW9PtDY
@@ -434,13 +442,13 @@ cameras:
   location_id: tokachi_obihiro
   enabled: true
   analysis:
-    description: Static nighttime view of an airport apron and adjacent service structures,
-      useful for monitoring aircraft or ground-vehicle activity.
+    description: The camera overlooks an airport apron with a passenger boarding bridge
+      on the right.
     scene_tags:
     - airport
-    source_fingerprint: 00988c3d6b9ab5e9
-    analyzed_at: '2026-09-24T13:26:41.488002+02:00'
-    preview_path: camera_images/previews/tokachi_obihiro.jpg
+    source_fingerprint: 997834a5d34dd608
+    analyzed_at: '2026-12-31T14:24:56.316235Z'
+    preview_path: camera_images/previews/tokachi_obihiro_live.jpg
 - id: tokyo_airport_live
   name: Tokyo Haneda Live
   source: https://www.youtube.com/watch?v=2PIdi3Xa7TY
@@ -448,13 +456,13 @@ cameras:
   location_id: tokyo_airport
   enabled: true
   analysis:
-    description: Wide nighttime view of an airport apron with parked passenger aircraft,
-      gates, service vehicles, and ground operations.
+    description: An elevated view overlooks the apron at Tokyo Haneda Airport, with
+      terminal gates and jet bridges on the right and taxiways beyond.
     scene_tags:
     - airport
-    source_fingerprint: f8f70a008663adfe
-    analyzed_at: '2026-09-24T13:32:20.104574+02:00'
-    preview_path: camera_images/previews/84870bee-00f4-49db-b568-f6cd31dfaca6.jpg
+    source_fingerprint: d38eb3af1ad9039b
+    analyzed_at: '2026-12-31T14:25:05.873978Z'
+    preview_path: camera_images/previews/tokyo_airport_live.jpg
 - id: desert_live
   name: Okaukuejo Live
   source: https://www.youtube.com/watch?v=AeMUdOPFcXI
@@ -462,15 +470,14 @@ cameras:
   location_id: desert
   enabled: true
   analysis:
-    description: Wide view of a wildlife watering hole in Etosha National Park, useful
-      for observing elephants and other animals gathering.
+    description: A wide view of a shallow waterhole and its rocky banks on an open,
+      sparsely treed plain, useful for watching visiting wildlife.
     scene_tags:
-    - panorama
     - waterhole
     - wildlife
     source_fingerprint: da03615e3f5323d7
-    analyzed_at: '2026-09-24T13:28:19.432418+02:00'
-    preview_path: camera_images/previews/0874562c-11af-4dc2-ab4a-01aa725167b5.jpg
+    analyzed_at: '2026-12-31T13:16:01.364633Z'
+    preview_path: camera_images/previews/desert_live.jpg
 - id: small_pond_live
   name: Namib Desert Live
   source: https://www.youtube.com/watch?v=ydYDqZQpim8
@@ -478,15 +485,15 @@ cameras:
   location_id: small_pond
   enabled: true
   analysis:
-    description: Wide view of a Namib Desert watering hole and surrounding open terrain,
-      useful for observing wildlife visits and changing conditions.
+    description: A circular waterhole with a central rock sits in an open desert plain
+      with scattered trees and low ridges on the horizon.
     scene_tags:
-    - panorama
     - waterhole
     - wildlife
+    - panorama
     source_fingerprint: 5c675ff2aa53d1e1
-    analyzed_at: '2026-09-24T13:30:09.676091+02:00'
-    preview_path: camera_images/previews/bf1ceeb0-55f7-4aa3-9c21-a919cd603887.jpg
+    analyzed_at: '2026-12-31T14:25:22.479029Z'
+    preview_path: camera_images/previews/small_pond_live.jpg
 - id: river_live
   name: Safarihoek Live
   source: https://www.youtube.com/watch?v=qwvk5hbEJnY
@@ -494,14 +501,14 @@ cameras:
   location_id: river
   enabled: true
   analysis:
-    description: A fixed view across a wildlife watering hole, useful for observing
-      elephants gathering and drinking at the water's edge.
+    description: The camera overlooks a waterhole with a bare tree trunk near its
+      center, rocky banks, and low scrub beyond.
     scene_tags:
     - waterhole
     - wildlife
     source_fingerprint: 0f3eb7cdc18694cb
-    analyzed_at: '2026-09-24T13:30:50.806872+02:00'
-    preview_path: camera_images/previews/7e288bcc-d015-4eaf-a868-94c9d0106e2f.jpg
+    analyzed_at: '2026-12-31T14:25:30.136959Z'
+    preview_path: camera_images/previews/river_live.jpg
 - id: 28ff6c75-34c8-4cf2-a456-007a6e13b96e
   name: '101046'
   source: https://bezpecnost.praha.eu/Intens.CrisisPortalInfrastructureApp/cameras/101046/image
@@ -509,13 +516,12 @@ cameras:
   location_id: bb2cec49-29ea-4c94-b7d8-f9c2110e022f
   enabled: true
   analysis:
-    description: Urban road with tram tracks, pedestrian crossings, sidewalks and
-      an intersection, useful for observing road, tram and foot traffic.
+    description: An elevated view overlooks a cobblestone street with tram tracks,
+      sidewalks, and a marked pedestrian crossing with refuge islands.
     scene_tags:
     - road
-    - intersection
     - rail
     - pedestrian
     source_fingerprint: fefafbe4555c9aa1
-    analyzed_at: '2026-10-19T17:30:01.532916+02:00'
+    analyzed_at: '2026-12-31T14:25:34.604900Z'
     preview_path: camera_images/previews/28ff6c75-34c8-4cf2-a456-007a6e13b96e.jpg

@@ -18,17 +18,47 @@ from cctv.utils.paths import data_root, images_dir
 SCENE_TAG_VALUES = tuple(SceneTag.__args__)
 _config_write_lock = Lock()
 
-ANALYSIS_PROMPT = f"""Describe only the permanent field of view and layout of this CCTV camera.
+UNAVAILABLE_DESCRIPTION = "Camera was unavailable at the time of analysis; scene could not be inspected."
+
+ANALYSIS_RESPONSE_FORMAT: dict[str, Any] = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "camera_metadata",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "type": "boolean",
+                    "description": (
+                        "True if a real camera scene is visible; false if the image is an "
+                        "offline/unavailable/sleep-mode placeholder, blank error screen, or "
+                        "connectivity notice."
+                    ),
+                },
+                "description": {
+                    "type": "string",
+                    "description": "One short sentence (<=160 chars) describing only the permanent field of view and static structures.",
+                },
+                "scene_tags": {
+                    "type": "array",
+                    "items": {"type": "string", "enum": list(SCENE_TAG_VALUES)},
+                },
+            },
+            "required": ["available", "description", "scene_tags"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+ANALYSIS_PROMPT = f"""First decide whether a real camera scene is visible ("available": true) or whether the image shows an offline/unavailable/sleep-mode placeholder, blank error screen, or connectivity notice ("available": false).
 Return JSON only:
-{{"description":"one short sentence, at most 160 characters","scene_tags":["tag"],"unavailable":false}}
-Choose zero to six scene_tags only from: {", ".join(SCENE_TAG_VALUES)}.
-Focus on static structures and what future frames are useful for observing (for example, distinguish
-a road carrying vehicles from a pedestrian bridge, panorama, airport apron, or public square).
-Do not mention time of day (day/night/dusk), lighting, weather, season, or momentary traffic/animals.
-Treat outages as temporary: if the image shows an unavailable/offline placeholder or connectivity
-notice, set "unavailable": true, return an empty scene_tags list, and state "Camera was unavailable
-at the time of analysis; scene could not be inspected." rather than claiming the camera is
-permanently unavailable."""
+{{"available":true,"description":"one short sentence, at most 160 characters","scene_tags":["tag"]}}
+If "available" is false, set "scene_tags" to [] and "description" to "{UNAVAILABLE_DESCRIPTION}".
+If "available" is true:
+- Choose zero to six scene_tags only from: {", ".join(SCENE_TAG_VALUES)}.
+- Describe only the permanent field of view and static layout (for example, distinguish a road carrying vehicles from a pedestrian bridge, panorama, airport apron, or public square).
+- Do not mention time of day (day/night/dusk), lighting, weather, season, or momentary traffic/animals."""
 
 
 def source_fingerprint(source: str) -> str:
@@ -66,6 +96,7 @@ def analyze_camera_metadata(
         ANALYSIS_PROMPT,
         config=azure_config,
         max_tokens=4000,
+        response_format=ANALYSIS_RESPONSE_FORMAT,
     )
     if not result.get("success"):
         raise RuntimeError(str(result.get("error") or "Vision analysis failed"))
@@ -84,10 +115,14 @@ def analyze_camera_metadata(
         if current.source != expected_source:
             raise RuntimeError("Camera source changed during analysis; retry with the new source")
         raw_analysis = result.get("analysis")
-        if _is_unavailable_payload(raw_analysis) and _has_valid_existing_analysis(
-            current.analysis, expected_source
-        ):
-            return current
+        if _is_unavailable_payload(raw_analysis):
+            if _has_valid_existing_analysis(current.analysis, expected_source):
+                return current
+            raw_analysis = {
+                "available": False,
+                "description": UNAVAILABLE_DESCRIPTION,
+                "scene_tags": [],
+            }
         analysis = _validated_analysis(
             raw_analysis,
             expected_source,
@@ -99,7 +134,7 @@ def analyze_camera_metadata(
     return updated
 
 
-def _is_unavailable_description(description: str) -> bool:
+def _is_saved_unavailable_description(description: str) -> bool:
     text = description.lower()
     return (
         "unavailable at the time of analysis" in text
@@ -111,9 +146,11 @@ def _is_unavailable_description(description: str) -> bool:
 def _is_unavailable_payload(payload: Any) -> bool:
     if not isinstance(payload, dict):
         return False
+    if "available" in payload and isinstance(payload["available"], bool):
+        return not payload["available"]
     if payload.get("unavailable") is True:
         return True
-    return _is_unavailable_description(str(payload.get("description") or ""))
+    return False
 
 
 def _has_valid_existing_analysis(existing: CameraAnalysis | None, source: str) -> bool:
@@ -121,7 +158,7 @@ def _has_valid_existing_analysis(existing: CameraAnalysis | None, source: str) -
         return False
     if existing.source_fingerprint != source_fingerprint(source):
         return False
-    return bool(existing.description.strip()) and not _is_unavailable_description(
+    return bool(existing.description.strip()) and not _is_saved_unavailable_description(
         existing.description
     )
 

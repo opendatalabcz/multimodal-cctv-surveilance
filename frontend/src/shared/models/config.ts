@@ -178,6 +178,18 @@ function isCameraEffective(
   return sector.enabled && location.enabled && camera.enabled
 }
 
+export function isCameraEffectivelyEnabled(config: AppConfig, camera: Camera): boolean {
+  if (!camera.enabled) {
+    return false
+  }
+  const location = config.locations.find((item) => item.id === camera.location_id)
+  if (!location || !location.enabled) {
+    return false
+  }
+  const sector = config.sectors.find((item) => item.id === camera.sector_id)
+  return Boolean(sector?.enabled)
+}
+
 export function locationsInSector(sectorId: string, locations: Location[]): Location[] {
   return locations.filter((location) => location.sector_id === sectorId)
 }

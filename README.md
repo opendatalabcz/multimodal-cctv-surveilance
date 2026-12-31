@@ -115,4 +115,4 @@ Only successful cases are charted. A model with no verbosity setting is labeled 
 make test
 ```
 
-Default tests mock external HTTP across 19 test modules (251 passed, 1 live integration test skipped offline); no live network or API keys required.
+Default tests mock external HTTP across 19 test modules (252 passed, 1 live integration test skipped offline); no live network or API keys required.

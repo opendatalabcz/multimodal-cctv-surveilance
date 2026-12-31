@@ -5,6 +5,7 @@ import {
   createEmptyCamera,
   createEmptyLocation,
   createEmptySector,
+  isCameraEffectivelyEnabled,
 } from '../../shared/models/config'
 
 interface UseConfigResult {
@@ -88,7 +89,12 @@ export function useConfig(): UseConfigResult {
       return
     }
     setAnalysisStates((current) => {
-      const next = { ...current }
+      const next: Record<string, CameraAnalysisState> = {}
+      Object.entries(current).forEach(([id, state]) => {
+        if (state.status === 'queued' || state.status === 'analyzing') {
+          next[id] = state
+        }
+      })
       uniqueIds.forEach((id) => {
         next[id] = { status: 'queued' }
       })
@@ -187,16 +193,25 @@ export function useConfig(): UseConfigResult {
   }, [])
 
   const analyzableCameraIds = useCallback(() => {
-    return (
-      config?.cameras.filter((camera) => camera.source.trim()).map((camera) => camera.id) ?? []
-    )
+    if (!config) {
+      return []
+    }
+    return config.cameras
+      .filter((camera) => camera.source.trim() && isCameraEffectivelyEnabled(config, camera))
+      .map((camera) => camera.id)
   }, [config])
 
   const analyzeMissingCameras = useCallback(async () => {
-    const missing = config?.cameras
-      .filter((camera) => camera.source.trim() && !camera.analysis)
+    if (!config) {
+      return
+    }
+    const missing = config.cameras
+      .filter(
+        (camera) =>
+          camera.source.trim() && !camera.analysis && isCameraEffectivelyEnabled(config, camera),
+      )
       .map((camera) => camera.id)
-    await analyzeCameras(missing ?? [])
+    await analyzeCameras(missing)
   }, [analyzeCameras, config])
 
   const analyzeAllCameras = useCallback(async () => {

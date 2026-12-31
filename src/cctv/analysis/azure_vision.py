@@ -118,6 +118,7 @@ def analyze_images(
     config: ChatConfig | None = None,
     *,
     max_tokens: int = 1500,
+    response_format: dict[str, Any] | None = None,
 ) -> dict:
     """Send one or more JPEG images plus a prompt to the selected vision model.
 
@@ -149,26 +150,51 @@ def analyze_images(
         "messages": [{"role": "user", "content": content}],
         **_token_limit_field(config, max_tokens),
     }
+    if response_format is not None:
+        payload["response_format"] = response_format
     try:
         names = [Path(path).name for path in image_paths]
         print(f"Analyzing {len(image_paths)} image(s): {', '.join(names)}")
-        result = _traced_post(
-            config.api_url or "",
-            payload,
-            config,
-            timeout=90,
-            name="describe-camera",
-            tags=["camera-metadata"],
-            model_parameters=_model_parameters(
-                transport="chat_completions",
-                max_tokens=max_tokens,
-            ),
-            metadata={
-                "image_paths": [str(path) for path in image_paths],
-                "image_count": len(image_paths),
-            },
-            include_images=capture_images_enabled(),
-        )
+        try:
+            result = _traced_post(
+                config.api_url or "",
+                payload,
+                config,
+                timeout=90,
+                name="describe-camera",
+                tags=["camera-metadata"],
+                model_parameters=_model_parameters(
+                    transport="chat_completions",
+                    max_tokens=max_tokens,
+                ),
+                metadata={
+                    "image_paths": [str(path) for path in image_paths],
+                    "image_count": len(image_paths),
+                },
+                include_images=capture_images_enabled(),
+            )
+        except requests.exceptions.HTTPError as exc:
+            if response_format is not None and exc.response is not None and exc.response.status_code == 400:
+                fallback_payload = {k: v for k, v in payload.items() if k != "response_format"}
+                result = _traced_post(
+                    config.api_url or "",
+                    fallback_payload,
+                    config,
+                    timeout=90,
+                    name="describe-camera",
+                    tags=["camera-metadata"],
+                    model_parameters=_model_parameters(
+                        transport="chat_completions",
+                        max_tokens=max_tokens,
+                    ),
+                    metadata={
+                        "image_paths": [str(path) for path in image_paths],
+                        "image_count": len(image_paths),
+                    },
+                    include_images=capture_images_enabled(),
+                )
+            else:
+                raise
         analysis_text = result["choices"][0]["message"]["content"]
         try:
             analysis = _parse_json_payload(analysis_text)
