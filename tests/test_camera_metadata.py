@@ -117,3 +117,45 @@ def test_analysis_does_not_overwrite_changed_source() -> None:
     save.assert_not_called()
 
 
+def test_unavailable_refresh_preserves_existing_valid_analysis(tmp_path, monkeypatch) -> None:
+    frame = tmp_path / "offline.jpg"
+    frame.write_bytes(b"offline-placeholder")
+    monkeypatch.setattr("cctv.analysis.camera_metadata.data_root", lambda: tmp_path)
+    monkeypatch.setattr(
+        "cctv.analysis.camera_metadata.images_dir",
+        lambda: tmp_path / "camera_images",
+    )
+    previous = CameraAnalysis(
+        description="Elevated view of a multi-lane urban bridge.",
+        scene_tags=["road", "bridge"],
+        source_fingerprint=source_fingerprint("101200"),
+        analyzed_at="2026-09-22T12:00:00Z",
+        preview_path="camera_images/previews/road_cam.jpg",
+    )
+    cam = _camera().model_copy(update={"analysis": previous})
+    config = AgentConfig(cameras=[cam])
+    with (
+        patch("cctv.analysis.camera_metadata.load_agent_config", return_value=config),
+        patch(
+            "cctv.analysis.camera_metadata.execute_get_image",
+            return_value={"image_path": str(frame), "tool_content": '{"success": true}'},
+        ),
+        patch(
+            "cctv.analysis.camera_metadata.analyze_images",
+            return_value={
+                "success": True,
+                "analysis": {
+                    "description": "Camera was unavailable at the time of analysis; scene could not be inspected.",
+                    "scene_tags": [],
+                    "unavailable": True,
+                },
+            },
+        ),
+        patch("cctv.analysis.camera_metadata.save_agent_config") as save,
+    ):
+        updated = analyze_camera_metadata("road_cam", azure_config=_azure())
+
+    assert updated.analysis == previous
+    save.assert_not_called()
+
+

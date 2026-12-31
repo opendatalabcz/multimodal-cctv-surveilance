@@ -18,12 +18,17 @@ from cctv.utils.paths import data_root, images_dir
 SCENE_TAG_VALUES = tuple(SceneTag.__args__)
 _config_write_lock = Lock()
 
-ANALYSIS_PROMPT = f"""Describe the stable field of view of this CCTV camera, not transient details.
+ANALYSIS_PROMPT = f"""Describe only the permanent field of view and layout of this CCTV camera.
 Return JSON only:
-{{"description":"one short sentence, at most 160 characters","scene_tags":["tag"]}}
+{{"description":"one short sentence, at most 160 characters","scene_tags":["tag"],"unavailable":false}}
 Choose zero to six scene_tags only from: {", ".join(SCENE_TAG_VALUES)}.
-Describe what future frames from this camera are useful for observing. For example, distinguish
-a road carrying vehicles from a pedestrian bridge, panorama, airport apron, or public square."""
+Focus on static structures and what future frames are useful for observing (for example, distinguish
+a road carrying vehicles from a pedestrian bridge, panorama, airport apron, or public square).
+Do not mention time of day (day/night/dusk), lighting, weather, season, or momentary traffic/animals.
+Treat outages as temporary: if the image shows an unavailable/offline placeholder or connectivity
+notice, set "unavailable": true, return an empty scene_tags list, and state "Camera was unavailable
+at the time of analysis; scene could not be inspected." rather than claiming the camera is
+permanently unavailable."""
 
 
 def source_fingerprint(source: str) -> str:
@@ -78,8 +83,13 @@ def analyze_camera_metadata(
         current = latest.cameras[index]
         if current.source != expected_source:
             raise RuntimeError("Camera source changed during analysis; retry with the new source")
+        raw_analysis = result.get("analysis")
+        if _is_unavailable_payload(raw_analysis) and _has_valid_existing_analysis(
+            current.analysis, expected_source
+        ):
+            return current
         analysis = _validated_analysis(
-            result.get("analysis"),
+            raw_analysis,
             expected_source,
             preview_path=_persist_preview(current.id, image_path),
         )
@@ -87,6 +97,33 @@ def analyze_camera_metadata(
         latest.cameras[index] = updated
         save_agent_config(latest)
     return updated
+
+
+def _is_unavailable_description(description: str) -> bool:
+    text = description.lower()
+    return (
+        "unavailable at the time of analysis" in text
+        or "camera-unavailable notice" in text
+        or "no camera view is available" in text
+    )
+
+
+def _is_unavailable_payload(payload: Any) -> bool:
+    if not isinstance(payload, dict):
+        return False
+    if payload.get("unavailable") is True:
+        return True
+    return _is_unavailable_description(str(payload.get("description") or ""))
+
+
+def _has_valid_existing_analysis(existing: CameraAnalysis | None, source: str) -> bool:
+    if existing is None:
+        return False
+    if existing.source_fingerprint != source_fingerprint(source):
+        return False
+    return bool(existing.description.strip()) and not _is_unavailable_description(
+        existing.description
+    )
 
 
 def _preview_filename(camera_id: str) -> str:
