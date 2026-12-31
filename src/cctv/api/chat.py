@@ -24,7 +24,7 @@ from cctv.config.prompt import build_system_prompt
 from cctv.observability.tracing import start_turn
 from cctv.tools.registry import tool_schemas_for_config
 from cctv.utils.azure import AzureOpenAIConfig
-from cctv.utils.providers import resolve_model_config
+from cctv.utils.providers import filter_config_for_available_providers, resolve_model_config
 
 MAX_TOOL_ROUNDS = 16
 
@@ -99,11 +99,13 @@ def run_chat_turn(
     ``agent_config``, ``model``, ``reasoning``, and ``verbosity`` override the saved
     selection for this call only. They are not written to ``configs/agent.yaml``.
     """
-    agent_config = (
-        with_effective_models(normalize_agent_config(agent_config))
-        if agent_config is not None
-        else load_agent_config()
-    )
+    if agent_config is not None:
+        agent_config = with_effective_models(normalize_agent_config(agent_config))
+    else:
+        loaded = load_agent_config()
+        agent_config = (
+            filter_config_for_available_providers(loaded) if model is None else loaded
+        )
     if model is not None:
         chosen = model_by_id(agent_config.models, model)
         if chosen is None:

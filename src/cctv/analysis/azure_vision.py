@@ -291,7 +291,7 @@ def _post_json(
                 continue
             _raise_for_azure_status(response)
             return response.json()
-        except (requests.ConnectionError, requests.Timeout):
+        except (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError):
             if attempt >= _MAX_HTTP_RETRIES:
                 raise
             time.sleep(_retry_delay(None, attempt))

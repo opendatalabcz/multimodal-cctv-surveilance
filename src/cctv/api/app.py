@@ -24,6 +24,7 @@ from cctv.config.agent_yaml import (
 )
 from cctv.config.models import CameraConfig
 from cctv.observability.tracing import flush_traces
+from cctv.utils.providers import filter_config_for_available_providers
 from cctv.utils.paths import data_root, project_root
 
 store = ConversationStore()
@@ -51,7 +52,8 @@ def create_app() -> FastAPI:
 
     @app.get("/api/config", response_model=ConfigResponse)
     def get_config() -> ConfigResponse:
-        return ConfigResponse.model_validate(load_agent_config().model_dump())
+        config = filter_config_for_available_providers(load_agent_config())
+        return ConfigResponse.model_validate(config.model_dump())
 
     @app.put("/api/config", response_model=ConfigResponse)
     def put_config(body: ConfigResponse) -> ConfigResponse:
@@ -65,7 +67,8 @@ def create_app() -> FastAPI:
                 detail=f"Cannot write config file ({exc.filename or 'configs/'}): permission denied",
             ) from exc
         store.refresh_idle_welcomes()
-        return ConfigResponse.model_validate(load_agent_config().model_dump())
+        config = filter_config_for_available_providers(load_agent_config())
+        return ConfigResponse.model_validate(config.model_dump())
 
     @app.post("/api/cameras/{camera_id}/analyze", response_model=CameraConfig)
     def analyze_camera(camera_id: str) -> CameraConfig:

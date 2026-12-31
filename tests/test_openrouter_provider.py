@@ -158,6 +158,71 @@ def test_openrouter_chat_with_tools_replays_null_content_as_empty_string() -> No
     assert replayed[0]["content"] == ""
 
 
+def test_filter_config_hides_unconfigured_providers_and_switches_default() -> None:
+    from cctv.utils.providers import filter_config_for_available_providers
+
+    cfg = AgentConfig(
+        model="gpt-6.1-terra",
+        models=[
+            ModelOption(id="gpt-6.1-terra", label="Terra", provider="azure", enabled=True),
+            ModelOption(id="google/gemma-4-31b-it", label="Gemma", provider="openrouter", enabled=True),
+            ModelOption(id="qwen/qwen3.8-flash", label="Qwen", provider="openrouter", enabled=True),
+        ],
+    )
+    # OpenRouter only -> hides Azure and switches selected model to Qwen3.8-Flash
+    with patch(
+        "cctv.utils.providers.provider_has_credentials",
+        side_effect=lambda p: p == "openrouter",
+    ):
+        or_only = filter_config_for_available_providers(cfg)
+    assert or_only.model == "qwen/qwen3.8-flash"
+    assert [m.id for m in or_only.models if m.enabled] == [
+        "google/gemma-4-31b-it",
+        "qwen/qwen3.8-flash",
+    ]
+
+    # Azure only -> hides OpenRouter and keeps Azure default
+    with patch(
+        "cctv.utils.providers.provider_has_credentials",
+        side_effect=lambda p: p == "azure",
+    ):
+        az_only = filter_config_for_available_providers(cfg)
+    assert az_only.model == "gpt-6.1-terra"
+    assert [m.id for m in az_only.models if m.enabled] == ["gpt-6.1-terra"]
+
+    # Neither configured -> leaves all enabled models visible
+    with patch("cctv.utils.providers.provider_has_credentials", return_value=False):
+        none_cfg = filter_config_for_available_providers(cfg)
+    assert none_cfg.model == "gpt-6.1-terra"
+    assert len([m for m in none_cfg.models if m.enabled]) == 3
+
+
+def test_post_json_retries_chunked_encoding_error() -> None:
+    import requests
+    from cctv.analysis.azure_vision import _post_json
+
+    config = OpenRouterConfig(api_key="or-key", model="qwen/qwen3.8-flash")
+    ok_resp = MagicMock(ok=True)
+    ok_resp.json.return_value = {"choices": []}
+    calls = 0
+
+    def flaky_post(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise requests.exceptions.ChunkedEncodingError("Response ended prematurely")
+        return ok_resp
+
+    with (
+        patch("cctv.analysis.azure_vision.requests.post", side_effect=flaky_post),
+        patch("cctv.analysis.azure_vision.time.sleep"),
+    ):
+        out = _post_json("https://example.test/chat", {}, config)
+
+    assert out == {"choices": []}
+    assert calls == 2
+
+
 def test_openrouter_request_sends_bearer_token_to_chat_url() -> None:
     config = OpenRouterConfig(api_key="or-key", model=GEMMA)
     response = MagicMock(ok=True)

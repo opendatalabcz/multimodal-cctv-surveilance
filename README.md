@@ -48,7 +48,7 @@ To run the full app in one Docker container:
 make up
 ```
 
-Open http://localhost:8000. `make run` is an alias for `make up`; both build and start the Docker Compose app. Copy `.env.example` to `.env` and add at least one provider API key (`OPENROUTER_API_KEY` is the quickest way to test the app without Azure OpenAI access—just pick `Gemma 4 31B` or `Qwen3.8 Flash` in the header model dropdown). Credentials are passed to the container at runtime and excluded from the image.
+Open http://localhost:8000. `make run` is an alias for `make up`; both build and start the Docker Compose app. Copy `.env.example` to `.env` and add at least one provider API key (`OPENROUTER_API_KEY` is the quickest way to test the app without Azure OpenAI access). When only one provider has credentials configured in `.env`, the UI automatically hides unconfigured providers' models and selects the first available model without overwriting `configs/agent.yaml`. Credentials are passed to the container at runtime and excluded from the image.
 
 For user-configured HTTP camera URLs, the fetcher enforces an SSRF guard (blocking loopback, private RFC 1918, link-local, and metadata IPs unless `CCTV_ALLOW_PRIVATE_URLS=1` is explicitly set), enforces TLS verification on all HTTPS hosts except `bezpecnost.praha.eu` (which serves a self-signed chain), and caps downloaded image payloads at 15 MiB.
 
@@ -115,4 +115,4 @@ Only successful cases are charted. A model with no verbosity setting is labeled 
 make test
 ```
 
-Default tests mock external HTTP across 19 test modules (248 passed, 1 live integration test skipped offline); no live network or API keys required.
+Default tests mock external HTTP across 19 test modules (251 passed, 1 live integration test skipped offline); no live network or API keys required.

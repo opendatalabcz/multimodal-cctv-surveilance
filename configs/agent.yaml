@@ -3,8 +3,8 @@ tools:
   weather: true
   annotations: true
 preprocessing:
-  denoise: true
-  clahe: true
+  denoise: false
+  clahe: false
   sharpen: false
 models:
 - id: gpt-5.6-luna
@@ -154,6 +154,6 @@ models:
     choices: []
     default: medium
     locked: true
-model: gpt-6.1-terra
+model: gpt-6.2-sol
 verbosity:
   gpt-6.1-terra: high
