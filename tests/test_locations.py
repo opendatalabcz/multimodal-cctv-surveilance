@@ -231,7 +231,8 @@ def test_committed_catalog_counts_and_entries() -> None:
     )
     assert all(sector.enabled for sector in config.sectors if sector.id != UNASSIGNED_SECTOR_ID)
     assert all(location.enabled for location in config.locations)
-    assert all(camera.enabled for camera in config.cameras)
+    # nuselak_404033 was retired from bezpecnost.praha.eu after evaluation and disabled in config.
+    assert all(camera.enabled for camera in config.cameras if camera.id != "nuselak_404033")
 
 
 def test_system_prompt_uses_location_grouping(tmp_path, monkeypatch) -> None:

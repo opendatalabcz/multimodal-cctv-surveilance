@@ -2,8 +2,9 @@
 # at medium verbosity. GPT-6.1 Terra also runs reasoning low and high.
 #
 # expected_cameras lists the camera ids a good answer should draw on. It drives
-# selection_precision and selection_recall in the grading sheet. Leave it out
-# until the set is decided.
+# selection_precision and selection_recall in the grading sheet. When starting a
+# new cctv-eval run, disabled cameras in cameras.yaml are filtered out
+# automatically so retired endpoints do not penalise recall.
 questions:
   - id: charles-bridge-walk
     text: Would you recommend a walk on the Charles Bridge right now?

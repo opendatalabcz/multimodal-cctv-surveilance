@@ -811,3 +811,42 @@ def test_cli_compares_preprocessing_only_and_resumes_preproc_run(
         "annotations": False,
     }
 
+
+def test_build_cases_filters_disabled_expected_cameras() -> None:
+    from cctv.config.models import CameraConfig, LocationConfig, SectorConfig
+    from cctv.eval.questions import EvalQuestion
+
+    config = AgentConfig(
+        sectors=[SectorConfig(id="prague", name="Prague", enabled=True)],
+        locations=[LocationConfig(id="nuselak", name="Nuselak", sector_id="prague", enabled=True)],
+        cameras=[
+            CameraConfig(
+                id="nuselak_404032",
+                name="404032",
+                source="404032",
+                sector_id="prague",
+                location_id="nuselak",
+                enabled=True,
+            ),
+            CameraConfig(
+                id="nuselak_404033",
+                name="404033",
+                source="404033",
+                sector_id="prague",
+                location_id="nuselak",
+                enabled=False,
+            ),
+        ],
+    )
+    question = EvalQuestion(
+        id="d1-traffic",
+        text="Traffic?",
+        expected_cameras=("nuselak_404032", "nuselak_404033"),
+    )
+
+    cases = build_cases(config, [question], model="gpt-4o")
+
+    assert len(cases) == 1
+    assert cases[0].expected_cameras == ("nuselak_404032",)
+
+

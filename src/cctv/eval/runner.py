@@ -18,6 +18,7 @@ from cctv.api.chat import run_chat_turn
 from cctv.api.store import Conversation
 from cctv.api.turn_log import tool_names_from_messages
 from cctv.config.agent_yaml import agent_config_path, load_agent_config
+from cctv.config.effective import effective_cameras
 from cctv.config.models import (
     AgentConfig,
     ModelOption,
@@ -50,6 +51,7 @@ class EvalCase:
     question: str
     reasoning: str | None = None
     expected_cameras: tuple[str, ...] | None = None
+    disabled_cameras: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -240,15 +242,50 @@ def build_cases(
     if verbosity is not None and not any(_accepts_verbosity(option, verbosity) for option in models):
         raise ValueError(f"Verbosity {verbosity!r} is not available for the selected models")
 
+    enabled_camera_ids = (
+        {camera.id for camera in effective_cameras(config)} if config.cameras else None
+    )
+    disabled_camera_ids = (
+        tuple(camera.id for camera in config.cameras if camera.id not in enabled_camera_ids)
+        if enabled_camera_ids is not None
+        else ()
+    )
     cases: list[EvalCase] = []
     for item in selected_questions:
         for option in models:
             for level in _verbosity_levels(option, verbosity):
-                cases.append(_case(option, item, verbosity=level, reasoning=None))
+                cases.append(
+                    _case(
+                        option,
+                        item,
+                        verbosity=level,
+                        reasoning=None,
+                        enabled_camera_ids=enabled_camera_ids,
+                        disabled_camera_ids=disabled_camera_ids,
+                    )
+                )
             for extra_level in _verbosity_slice(option, verbosity):
-                cases.append(_case(option, item, verbosity=extra_level, reasoning=None))
+                cases.append(
+                    _case(
+                        option,
+                        item,
+                        verbosity=extra_level,
+                        reasoning=None,
+                        enabled_camera_ids=enabled_camera_ids,
+                        disabled_camera_ids=disabled_camera_ids,
+                    )
+                )
             for effort in _reasoning_slice(option, verbosity):
-                cases.append(_case(option, item, verbosity="medium", reasoning=effort))
+                cases.append(
+                    _case(
+                        option,
+                        item,
+                        verbosity="medium",
+                        reasoning=effort,
+                        enabled_camera_ids=enabled_camera_ids,
+                        disabled_camera_ids=disabled_camera_ids,
+                    )
+                )
     return cases
 
 
@@ -258,7 +295,12 @@ def _case(
     *,
     verbosity: str | None,
     reasoning: str | None,
+    enabled_camera_ids: set[str] | None = None,
+    disabled_camera_ids: tuple[str, ...] = (),
 ) -> EvalCase:
+    expected = item.expected_cameras
+    if expected is not None and enabled_camera_ids is not None:
+        expected = tuple(cid for cid in expected if cid in enabled_camera_ids)
     return EvalCase(
         model_id=option.id,
         model_label=option.label,
@@ -266,7 +308,8 @@ def _case(
         reasoning=reasoning,
         question_id=item.id,
         question=item.text,
-        expected_cameras=item.expected_cameras,
+        expected_cameras=expected,
+        disabled_cameras=disabled_camera_ids,
     )
 
 
@@ -402,6 +445,7 @@ def _run_case(
         "expected_camera_ids": (
             list(case.expected_cameras) if case.expected_cameras is not None else None
         ),
+        "disabled_camera_ids": list(case.disabled_cameras),
         "timestamp": result.get("timestamp"),
         "screenshot": None,
         "screenshot_error": None,

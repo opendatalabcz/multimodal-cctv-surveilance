@@ -198,6 +198,9 @@ def _row(
     attempted = _attempted_ids(data, resolve)
     question_id = str(data.get("question_id") or "")
     expected = expected_by_id.get(question_id, data.get("expected_camera_ids"))
+    disabled = set(_ids(data.get("disabled_camera_ids")))
+    if expected is not None and disabled:
+        expected = [cid for cid in expected if cid not in disabled]
     retrieval_precision, retrieval_recall = _precision_recall(attempted, expected)
     selection_precision, selection_recall = _precision_recall(shown, expected)
     screenshot = data.get("screenshot")
